@@ -1,0 +1,150 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Terrain BO</title>
+<meta name="theme-color" content="#8c1c13">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Public+Sans:wght@400;600;700&family=Noto+Naskh+Arabic:wght@400;700&display=swap">
+<style>
+/* VOICE: outil de terrain sobre, administratif, lisible en plein soleil
+   IDEA: le carnet du géomètre + la note de renseignements tamponnée
+   PICTURE: la carte plein écran, c'est l'outil lui-même
+   COLOUR and TYPE: blanc, encre noire, rouge cachet #8c1c13 ; Public Sans
+   LAYOUT: carte plein écran, barre d'outils en bas, panneau latéral (plein écran sur mobile) */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#16181b);--panel:light-dark(#f6f5f2,#1f2226);--ink:light-dark(#16181b,#eceae6);--mut:light-dark(#5c6066,#a3a7ad);--line:light-dark(#dcd9d2,#33373d);--acc:#8c1c13;--acc2:light-dark(#8c1c13,#e0685d);--ok:#1f7a45;--warn:#b7791f;--bad:#c0262d}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "Public Sans",system-ui,sans-serif;overflow:hidden}
+header{position:fixed;top:0;left:0;right:0;height:52px;display:flex;align-items:center;gap:10px;padding:0 12px;background:var(--acc);color:#fff;z-index:1000}
+header h1{font-size:18px;margin:0;font-weight:700;white-space:nowrap}
+header .gps{margin-left:auto;font-size:13px;opacity:.95;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+header button{background:#fff;color:var(--acc);border:0;border-radius:8px;min-height:36px;padding:0 12px;font:600 14px "Public Sans",sans-serif;cursor:pointer}
+#map{position:fixed;top:52px;left:0;right:0;bottom:64px;background:light-dark(#e8e6e1,#22252a)}
+.bar{position:fixed;left:0;right:0;bottom:0;height:64px;display:flex;gap:6px;align-items:center;padding:8px;background:var(--bg);border-top:1px solid var(--line);z-index:1000;overflow-x:auto}
+.bar button,.btn{flex:none;min-height:44px;padding:0 14px;border-radius:10px;border:1px solid var(--line);background:var(--panel);color:var(--ink);font:600 15px "Public Sans",sans-serif;cursor:pointer}
+.bar button.on{background:var(--acc);border-color:var(--acc);color:#fff}
+.btn.pri{background:var(--acc);border-color:var(--acc);color:#fff}
+.btn.sm{min-height:36px;font-size:14px;padding:0 10px}
+button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:3px solid var(--acc2);outline-offset:2px}
+.hint{position:fixed;top:62px;left:50%;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:8px 14px;border-radius:20px;font-size:14px;z-index:1001;display:none;max-width:92vw;text-align:center}
+aside{position:fixed;top:52px;right:0;bottom:0;width:min(440px,100vw);background:var(--bg);border-left:1px solid var(--line);z-index:1100;transform:translateX(100%);transition:transform .2s;display:flex;flex-direction:column}
+aside.open{transform:none}
+@media(min-width:1000px){body.side #map,body.side .bar{right:440px}body.side .qbox,body.side .qres{right:452px}}
+@media(prefers-reduced-motion:reduce){aside{transition:none}}
+.tabs{display:flex;border-bottom:1px solid var(--line);overflow-x:auto}
+.tabs button{flex:1 0 auto;min-height:46px;border:0;background:none;color:var(--mut);font:600 14px "Public Sans",sans-serif;padding:0 12px;cursor:pointer;border-bottom:3px solid transparent}
+.tabs button.on{color:var(--ink);border-bottom-color:var(--acc)}
+.pane{flex:1;overflow-y:auto;padding:14px 16px 40px}
+.pane h2{font-size:20px;margin:4px 0 8px}
+.pane h3{font-size:16px;margin:18px 0 6px}
+.mut{color:var(--mut);font-size:14px}
+.card{border:1px solid var(--line);border-radius:10px;padding:10px 12px;margin:8px 0;background:var(--panel)}
+.card .t{font-weight:600}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.tag{display:inline-block;font-size:13px;padding:1px 8px;border-radius:10px;color:#fff;white-space:nowrap}
+.tag.ok{background:var(--ok)}.tag.warn{background:var(--warn)}.tag.bad{background:var(--bad)}.tag.neu{background:var(--mut)}
+label{display:block;font-size:14px;font-weight:600;margin:10px 0 4px}
+input,select,textarea{width:100%;font:16px "Public Sans",sans-serif;padding:9px 10px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink)}
+textarea{min-height:80px}
+.modal{position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:1200;display:none;align-items:flex-end;justify-content:center}
+.modal.open{display:flex}
+.sheet{background:var(--bg);width:min(560px,100vw);max-height:92vh;overflow-y:auto;border-radius:14px 14px 0 0;padding:16px}
+@media(min-width:700px){.modal{align-items:center}.sheet{border-radius:14px}}
+.sheet h2{margin:0 0 4px;font-size:20px}
+.issues{margin:10px 0}
+.issues div{padding:8px 10px;border-radius:8px;margin:6px 0;font-size:14px;border-left:4px solid}
+.issues .warn{border-color:var(--warn);background:light-dark(#fdf6e9,#2c2516)}
+.issues .bad{border-color:var(--bad);background:light-dark(#fcecec,#2e1a1b)}
+.issues .ok{border-color:var(--ok);background:light-dark(#eaf6ef,#16271d)}
+table{border-collapse:collapse;width:100%;font-size:14px}
+td,th{border-bottom:1px solid var(--line);padding:6px 4px;text-align:left;vertical-align:top}
+.num{text-align:right;white-space:nowrap}
+#note{background:#fff;color:#111;padding:28px;font-size:14px}
+#note h1{font-size:22px;margin:0 0 2px}
+#note .stamp{border:2px solid #8c1c13;color:#8c1c13;display:inline-block;padding:2px 10px;font-weight:700;font-size:12px;transform:rotate(-2deg)}
+#note h3{font-size:15px;border-bottom:2px solid #111;padding-bottom:3px;margin:18px 0 6px}
+#note td,#note th{border-color:#ccc}
+.qbox{position:fixed;top:62px;left:58px;right:12px;max-width:520px;display:flex;gap:6px;z-index:1050}
+.qbox .btn{padding:0 10px}.qbox input{box-shadow:0 2px 8px rgba(0,0,0,.2)}.qbox .btn{box-shadow:0 2px 8px rgba(0,0,0,.2)}
+.qres{position:fixed;top:112px;left:58px;right:12px;max-width:520px;max-height:60vh;overflow-y:auto;background:var(--bg);border:1px solid var(--line);border-radius:10px;z-index:1050;display:none;box-shadow:0 6px 20px rgba(0,0,0,.2)}
+.qr{padding:10px 12px;border-bottom:1px solid var(--line);display:flex;gap:8px;justify-content:space-between;align-items:center;flex-wrap:wrap}
+.hint{top:116px}
+.plan{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);gap:16px;align-items:start}
+@media(max-width:700px){.plan{grid-template-columns:minmax(0,1fr)}}
+.pc{border:1.5px solid #111;padding:10px}.pc h1{font-size:20px;margin:2px 0 6px}.pc .ct{text-align:center;border-bottom:1.5px solid #111;padding-bottom:8px;margin-bottom:6px}
+.pc table{font-size:12.5px}.pc th{font-weight:600;width:45%}.pc h3{margin:12px 0 4px;font-size:13px}
+@page{size:A4 portrait;margin:12mm}@page plan{size:A4 landscape;margin:10mm}.plan{page:plan}@media print{.plan{grid-template-columns:1.5fr 1fr}}
+.dp{font-size:13px;line-height:1.45}.dp+.dp{margin-top:40px;border-top:3px double #111;padding-top:24px}
+.dp[dir=rtl]{font-family:"Noto Naskh Arabic","Public Sans",serif;font-size:14.5px}
+.dp-head{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;border-bottom:3px solid #8c1c13;padding-bottom:10px;margin-bottom:6px}
+.dp-head h1{font-size:24px;margin:2px 0}.dp-k{font-size:11px;letter-spacing:.03em}.dp-num{font-size:15px}.dp-side{text-align:end;display:grid;gap:6px;justify-items:end;font-size:12px}
+.dp h3{font-size:14.5px;background:#f1eeea;border-inline-start:4px solid #8c1c13;padding:4px 8px;margin:16px 0 6px;border-bottom:0}
+.dp h4{font-size:12.5px;margin:10px 0 4px}
+.dp-t{width:100%;border-collapse:collapse;font-size:12.5px}.dp-t th,.dp-t td{border:1px solid #cfcac2;padding:4px 6px;text-align:start;vertical-align:top}.dp-t th{background:#faf8f5;font-weight:600;width:34%}
+.dp-t .num{text-align:right}.dp .nr{color:#999;font-style:italic}
+.dp-quote{border:1px dashed #bbb;padding:8px;margin-top:6px;font-size:11.5px;white-space:pre-wrap;color:#333}
+.dp-plan{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr);gap:12px;align-items:start}
+@media(max-width:700px){.dp-plan{grid-template-columns:minmax(0,1fr)}}
+.dp-ok{color:#1f7a45;font-weight:700}.dp-warn{color:#b7791f;font-weight:700}.dp-bad{color:#c0262d;font-weight:700}
+.dp-av{font-size:10.5px;color:#555;margin-top:16px;border-top:1px solid #ccc;padding-top:6px}
+@media print{.dp+.dp{break-before:page;border:0;margin:0;padding:0}.dp h3.pb{break-before:page}.dp-t tr{break-inside:avoid}.dp-plan{grid-template-columns:1.4fr 1fr}}
+.leaflet-container{font:14px "Public Sans",sans-serif}
+@media print{body{overflow:visible}header,.bar,#map,aside,.hint,.qbox,.qres,.modal:not(#noteModal){display:none!important}#noteModal{position:static;display:block;background:none}#noteModal .sheet{max-height:none;width:auto;padding:0}.noprint{display:none!important}}
+</style>
+</head>
+<body>
+<header>
+  <h1>Terrain BO</h1>
+  <span class="gps" id="gpsTxt">GPS : en attente</span>
+  <button id="menuBtn" aria-controls="side">Menu</button>
+</header>
+<div id="map" role="application" aria-label="Carte"></div>
+<form class="qbox" id="qForm" role="search"><input id="qId" placeholder="N° de réquisition ou de titre foncier" inputmode="search" aria-label="Identifiant du terrain"><button class="btn pri">Chercher</button><button type="button" class="btn" id="demoBtn" title="Charger un vrai avis du BO (réquisition 16360)">Essai réel</button></form>
+<div class="qres" id="qRes"></div>
+<div class="hint" id="hint"></div>
+<nav class="bar" aria-label="Outils de saisie">
+  <button data-mode="Point">Point</button>
+  <button data-mode="LineString">Ligne</button>
+  <button data-mode="Polygon">Polygone</button>
+  <button id="gpsAdd">+ Position GPS</button>
+  <button id="enBtn">Saisir E/N</button>
+  <button id="finish">Terminer</button>
+  <button id="undo">Annuler sommet</button>
+  <button id="center">Me centrer</button>
+  <button id="layerBtn">Fond : Plan</button>
+</nav>
+
+<aside id="side" aria-label="Panneau">
+  <div class="tabs" role="tablist">
+    <button data-tab="saisies" class="on">Saisies</button>
+    <button data-tab="zonage">Zonage</button>
+    <button data-tab="bo">Bulletin Officiel</button>
+    <button data-tab="regles">Règles</button>
+    <button data-tab="donnees">Données</button>
+  </div>
+  <div class="pane" id="pane"></div>
+</aside>
+
+<div class="modal" id="formModal"><div class="sheet" id="formSheet"></div></div>
+<div class="modal" id="noteModal"><div class="sheet" style="width:min(820px,100vw);padding:0">
+  <div class="row noprint" style="padding:12px 16px;border-bottom:1px solid var(--line)">
+    <button class="btn pri" id="printNote">Imprimer / PDF</button>
+    <button class="btn" id="copyNote">Copier le texte</button>
+    <button class="btn" id="closeNote" style="margin-left:auto">Fermer</button>
+  </div>
+  <div id="note"></div>
+</div></div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/proj4js/2.9.0/proj4.js"></script>
+<script src="lib/sql-wasm.js"></script>
+<script src="app.js"></script>
+<script src="dossier.js"></script>
+<script src="ai.js"></script>
+</body>
+</html>
