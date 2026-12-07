@@ -185,7 +185,7 @@ function openDossier(num,region,avis){num=latin(num||'').trim();const key=normId
 window.openDossier=openDossier;
 window.TBO_dos={get D(){return D},persist:()=>persist(),render:()=>render()};
 window.TBO_parseSurf=parseSurf;window.TBO_parseBO=parseBO;window.TBO_extractAvis=extractAvis;
-function persist(){S().dossiers[normId(D.numero)]=D;T.save()}
+function persist(){D.maj=Date.now();S().dossiers[normId(D.numero)]=D;T.save();try{document.dispatchEvent(new CustomEvent('tbo-maj',{detail:normId(D.numero)}))}catch(e){}}
 async function autoImport(){const box=$('#dCands');if(!box)return;box.innerHTML='<p class="mut">Recherche dans le Bulletin Officiel…</p>';
   let list;try{list=await boFetch(D.numero)}catch(e){box.innerHTML=`<div class="card err">${esc(e.message)}<div class="row" style="margin-top:6px"><button class="btn sm" id="dRetry">Réessayer</button></div><div class="mut">Vous pouvez aussi coller le texte de l'avis à la main ci-dessous.</div></div>`;box.querySelector('#dRetry').onclick=autoImport;return}
   LAST={num:D.numero,list:list.slice()};
@@ -197,6 +197,9 @@ async function autoImport(){const box=$('#dCands');if(!box)return;box.innerHTML=
     <div dir="rtl" style="font-size:14px;margin:6px 0">${esc(c.seg.slice(0,260))}…</div><button class="btn sm pri" data-use="${i}">Utiliser cet avis</button></div>`).join('');
   if(box.querySelector('#dAll'))box.querySelector('#dAll').onclick=()=>{D._showAll=true;autoImport()};
   box.querySelectorAll('[data-use]').forEach(b=>b.onclick=()=>{useAvis(list[+b.dataset.use]);render();T.toast('Avis importé : vérifiez les informations lues')})}
+const MODELES=[['standard','Dossier standard'],['achat','Achat / vente'],['permis','Permis de construire'],['expertise','Expertise / évaluation']];
+const MOD_TX={fr:{achat:['Achat / vente',['Note de renseignements à jour (charges et hypothèques)','Quitus fiscal (taxe sur les terrains non bâtis / services communaux)','Projet d\'acte (notaire ou adoul)']],permis:['Permis de construire',['Plan topographique signé par un ingénieur géomètre-topographe','Plan d\'architecte','Note de renseignements urbanistiques à jour']],expertise:['Expertise / évaluation',['Prix de référence de la zone (transactions récentes)','Photos récentes du terrain et des constructions','Rapport d\'expert agréé']]},
+ ar:{achat:['شراء / بيع',['شهادة ملكية محينة (التحملات والرهون)','شهادة الإبراء الضريبي','مشروع العقد (موثق أو عدول)']],permis:['رخصة البناء',['تصميم طبوغرافي موقع من طرف مهندس مساح طبوغرافي','تصميم المهندس المعماري','مذكرة معلومات تعميرية محينة']],expertise:['خبرة / تقييم',['الأثمان المرجعية بالمنطقة (معاملات حديثة)','صور حديثة للعقار والبنايات','تقرير خبير معتمد']]}};
 const STATUTS=['En préparation','Avis publié','Bornage fait','Opposition en cours','Titre établi','Classé'];
 const fmtD=s=>{const d=new Date(s);return isNaN(d)?s:d.toLocaleDateString('fr-FR')};
 let LAST=null;
@@ -251,8 +254,10 @@ function render(){const fs=$('#formSheet'),f=S().features.find(x=>x.id===D.featu
   <details><summary class="mut" style="cursor:pointer;padding:6px 0">Option : j'ai un fichier QField (.gpkg)</summary>
   <label class="btn" style="display:inline-flex;align-items:center;margin:6px 0">Importer QField (.gpkg)<input type="file" accept=".gpkg,.sqlite,.db" id="dGpkg" hidden></label></details>
   <div id="dPhotos"></div>
+  <div id="dPlus"></div>
   <div id="dIA"></div>
   <h3>4. Dossier PDF</h3>
+  <div class="row"><label for="dModele" style="margin:0">Usage</label><select id="dModele" style="width:auto">${MODELES.map(([k,l])=>`<option value="${k}" ${(D.modele||'standard')===k?'selected':''}>${l}</option>`).join('')}</select></div>
   <div class="row"><button class="btn pri" data-pdf="fr">Français</button><button class="btn pri" data-pdf="ar">العربية</button><button class="btn" data-pdf="both">Les deux</button><button class="btn" id="dClose" style="margin-left:auto">Fermer</button></div>
   <p class="mut">Le dossier s'ouvre en aperçu, avec les boutons « Enregistrer le PDF » et « Partager » (WhatsApp, e-mail…).</p>
   ${f?`<div class="row" style="margin-top:6px"><button class="btn sm" data-exp="dxf">Export DXF (AutoCAD)</button><button class="btn sm" data-exp="kml">Export KML (Google Earth)</button></div>`:''}
@@ -287,6 +292,8 @@ function render(){const fs=$('#formSheet'),f=S().features.find(x=>x.id===D.featu
   fs.querySelectorAll('[data-exp]').forEach(b=>b.onclick=()=>window.TBO_export&&window.TBO_export(b.dataset.exp,f,D));
   renderHist();
   if(window.TBO_photos)window.TBO_photos.render(D,persist,f);
+  if(window.TBO_terrain)window.TBO_terrain.render(D,persist,f);
+  if($('#dModele'))$('#dModele').onchange=e=>{D.modele=e.target.value;persist()};
   if(window.renderIA)window.renderIA(D,persist);
   if(window.renderOCR&&D.boTexte)window.renderOCR(D,()=>{persist();render()});
   if(window.TBO_afterRender)window.TBO_afterRender(D,f,persist);
@@ -348,25 +355,28 @@ function section(L,f,bo,area){const t=TX[L],ar=L==='ar',p=f?f.props:{},today=new
     <h4>${t.cotes}</h4><table class="dp-t">${pp.sides.map(s=>`<tr><td dir="ltr">${B}${s.a} – ${B}${s.b}</td><td class="num">${s.d.toFixed(2)} m</td></tr>`).join('')}</table></div></div>`}
   const zones=f?Object.entries(f.shares||{}).sort((a,b)=>b[1]-a[1]):[];
   const issues=f?f.issues:[];
-  const have={0:!!p.num_tf,1:!!f&&!p._esquisse,2:!!D.boTexte,3:/bornage/i.test(bo.type||''),4:false,5:false,6:!!p.photo||!!(D.photos&&D.photos.length)};
+  const have={0:!!p.num_tf||!!D.cf,1:!!f&&!p._esquisse,2:!!D.boTexte,3:/bornage/i.test(bo.type||''),4:false,5:false,6:!!p.photo||!!(D.photos&&D.photos.length)};
   const attrs=f&&f.props._attrs?Object.entries(f.props._attrs).filter(([k,v])=>v!==null&&v!==''):[];
   return `<section class="dp" dir="${t.dir}" lang="${L}">
-   <div class="dp-head"><div><div class="dp-k">${T.LEGAL.credit[L]}</div><h1>${t.titre}</h1><div class="dp-num">${D.type==='TF'?t.tf:t.req} <b dir="ltr">${esc(D.numero)}</b></div></div><div class="dp-side"><span class="badge">${T.LEGAL.badge[L]}</span><div>${t.etabli} <span dir="ltr">${today}</span></div></div></div>
+   <div class="dp-head"><div><div class="dp-k">${T.LEGAL.credit[L]}</div><h1>${t.titre}${MOD_TX[L][D.modele]?' – '+MOD_TX[L][D.modele][0]:''}</h1><div class="dp-num">${D.type==='TF'?t.tf:t.req} <b dir="ltr">${esc(D.numero)}</b></div></div><div class="dp-side"><span class="badge">${T.LEGAL.badge[L]}</span><div>${t.etabli} <span dir="ltr">${today}</span></div>${window.TBO_qr?TBO_qr(D,f,L):''}</div></div>
    <h3>1. ${t.s1}</h3><table class="dp-t">${rows([[t.propriete,v(bo.propriete||p.propriete_dite)],[t.requerant,v(bo.requerant||p.proprietaire)],[t.situation,v(bo.situation||[p.lieu_dit,p.commune].filter(Boolean).join(', '))],[t.consistance,v(bo.consistance||p.occupation)],[t.tf,`<span dir="ltr">${v(bo.titre||p.num_tf)}</span>`],[t.req,`<span dir="ltr">${v(bo.requisition||p.num_requisition)}</span>`]])}</table>
    <h3>2. ${t.s2}</h3>${D.boTexte||Object.keys(bo).length?`<table class="dp-t">${rows([[t.type,v(ar?TYPE_AR[bo.type]||bo.type:bo.type)],[t.bo,`<span dir="ltr">${v(bo.bo_numero)}</span>`],[t.boDate,`<span dir="ltr">${v(bo.bo_date)}</span>`],[t.page,`<span dir="ltr">${v(bo.bo_page)}</span>`],[t.depot,v(bo.depot)],...(bo.bornage?[[t.bornage,v(bo.bornage)]]:[]),[t.supBO,`<span dir="ltr">${v(bo.superficie_txt)}</span>`],[t.limites,['nord','est','sud','ouest'].map(k=>`<div><b>${t[k]} :</b> ${v(bo[k])}</div>`).join('')],[t.origine,v(bo.origine)],[t.charges,v(bo.charges)]])}</table>${D.historique&&D.historique.length>1?`<h4>${ar?'تاريخ الإعلانات بالجريدة الرسمية':'Historique au Bulletin Officiel'}</h4><table class="dp-t">${D.historique.map(x=>`<tr><td dir="ltr">${esc(x.date)}</td><td>${esc(ar?({'Extrait de réquisition':'خلاصة مطلب التحفيظ','Clôture de bornage':'إعلان عن انتهاء التحديد','Rectificatif':'إصلاح','Avis':'إعلان'}[x.type]||x.type):x.type)}</td><td dir="ltr">${esc(x.source)}${x.page!=null?' p. '+(Number(x.page)+1):''}</td></tr>`).join('')}</table>${D.opposition?`<p class="dp-av" style="margin-top:4px">${ar?'نهاية أجل التعرض (إرشادي): ':'Fin du délai d\'opposition (indicatif) : '}<b dir="ltr">${esc(fmtD(D.opposition))}</b>${ar?' — شهران بعد نشر الإعلان عن انتهاء التحديد (الفصل 24 من ظهير 12 غشت 1913)، يتعين التحقق.':' — deux mois après l\'avis de clôture de bornage (art. 24 du dahir du 12 août 1913), à vérifier.'}</p>`:''}`:''}
      ${D.boTexte?`<div class="dp-quote" dir="auto">${esc(D.ocr?D.ocr.texte_corrige:D.boTexte)}</div>${D.ocr?`<p class="dp-av">${ar?'نص الإعلان بعد تصحيح أخطاء المسح الضوئي (النص الأصلي متاح في ملف PDF للجريدة الرسمية).':'Texte de l\'avis après correction des erreurs de scan (texte original disponible dans le PDF du BO).'}</p>`:''}`:''}`:`<p>${t.boNon}</p>`}
+   ${window.TBO_pdfCF?TBO_pdfCF(L,D,bo):''}
    <h3>3. ${t.s3}</h3>${f?`<table class="dp-t">${attrs.length?`<tr><th>${t.attr}</th><th>${t.val}</th></tr>`+attrs.map(([k,val])=>`<tr><td dir="ltr">${esc(k)}</td><td dir="auto">${esc(val)}</td></tr>`).join(''):rows(Object.entries(p).filter(([k,val])=>val&&k[0]!=='_'&&k!=='photo').map(([k,val])=>[esc(k),esc(val)]))}</table>`:`<p>${t.qfNon}</p>`}
    <h3>4. ${t.s4}</h3><table class="dp-t">${rows([[t.supBO,`<span dir="ltr">${boA?T.haACa(boA)+' ('+Math.round(boA).toLocaleString('fr-FR')+' m²)':t.nonRens}</span>`],[t.supLeve,`<span dir="ltr">${area?T.haACa(area)+' ('+Math.round(area).toLocaleString('fr-FR')+' m²)':t.nonRens}</span>`],[t.ecart,ec?`<span dir="ltr" class="dp-${ecCls}">${ec}</span> · ${t[ecCls]}`:t.nonRens]])}
      ${['nord','est','sud','ouest'].map(k=>`<tr><th>${t.limites} – ${t[k]}</th><td>BO : ${v(bo[k])}<br>${ar?'الميدان':'Terrain'} : ${v(p['riverain_'+k])}</td></tr>`).join('')}</table>
    <h3 class="${plan?'pb':''}">5. ${esq?t.s5esq:t.s5}</h3>${plan||`<p class="dp-quote">${L==='ar'?'التصميم العقاري: في انتظار الرفع الميداني للأنصاب.':'Plan cadastral : à relever sur le terrain (bornes non encore levées).'}</p>`}
    <h3>6. ${t.s6}</h3>${zones.length?`<table class="dp-t"><tr><th>${t.zone}</th><th class="num">${t.part}</th><th>${t.regl}</th></tr>${zones.map(([z,pc])=>{const r=S().regl[z]||{};return `<tr><td dir="auto"><b>${esc(z)}</b> ${esc(r.libelle||'')}</td><td class="num">${pc} %</td><td dir="auto">${[r.usage,r.hauteur_max!==undefined&&r.hauteur_max!==''?(ar?'العلو الأقصى ':'H max ')+r.hauteur_max+' m':'',r.niveaux_max?(ar?'الطوابق ':'Niveaux ')+r.niveaux_max:'',r.recul].filter(Boolean).map(esc).join(' · ')}</td></tr>`}).join('')}</table>`:`<p>${t.nonRens}</p>`}
-   <h3>7. ${t.s7}</h3>${issues.length||ecCls==='bad'?'<ul>'+(ecCls==='bad'?`<li>${t.ecart} ${t.supBO} / ${t.supLeve} : <span dir="ltr">${ec}</span></li>`:'')+issues.map(i=>`<li>${esc(ar?ISSUE_AR[i.msg]||i.msg:i.msg)} <i dir="auto">(${esc(T.refLabel(i.ref))})</i></li>`).join('')+'</ul>':`<p>${t.aucun}</p>`}
-   <h3>8. ${t.s8}</h3><table class="dp-t">${t.pieces.map((x,i)=>`<tr><td>${x}</td><td>${have[i]?'☑ '+t.dispo:'☐ '+t.manq}</td></tr>`).join('')}</table>
+   ${window.TBO_pdfEnv?TBO_pdfEnv(L,D,f):''}
+   <h3>7. ${t.s7}</h3>${issues.length||ecCls==='bad'?'<ul>'+(ecCls==='bad'?`<li>${t.ecart} ${t.supBO} / ${t.supLeve} : <span dir="ltr">${ec}</span></li>`:'')+issues.map(i=>`<li>${esc(ar?ISSUE_AR[i.msg]||i.msg:i.msg)} <i dir="auto">(${esc(T.refLabel(i.ref))})</i></li>`).join('')+'</ul>':`<p>${t.aucun}</p>`}${D.observations?`<h4>${ar?'ملاحظات ميدانية':'Observations de terrain'}</h4><div class="dp-quote" dir="auto">${esc(D.observations)}</div>`:''}
+   <h3>8. ${t.s8}</h3><table class="dp-t">${[...t.pieces,...(MOD_TX[L][D.modele]?MOD_TX[L][D.modele][1]:[])].map((x,i)=>`<tr><td>${x}</td><td>${have[i]?'☑ '+t.dispo:'☐ '+t.manq}</td></tr>`).join('')}</table>
    ${PH[L]?`<h3 class="pb">9. ${t.s9}</h3>${PH[L]}`:p.photo?`<h3>9. ${t.s9}</h3><img src="${esc(p.photo)}" alt="" style="max-width:100%;max-height:320px">`:''}
    ${window.iaSection?window.iaSection(L,D):''}
    <p class="dp-av">${t.avert}</p>${T.legalHtml(L)}</section>`}
 let PH={};
-async function buildPdf(lang){const f0=S().features.find(x=>x.id===D.featureId),f=f0?T.evaluate(f0):null,area=f&&f.geom.type==='Polygon'&&!f.props._esquisse?T.areaM2(f.geom):null,bo=D.bo||{};
+async function buildPdf(lang){if(window.TBO_pdfPrep){try{await window.TBO_pdfPrep(D)}catch(e){}}
+  const f0=S().features.find(x=>x.id===D.featureId),f=f0?T.evaluate(f0):null,area=f&&f.geom.type==='Polygon'&&!f.props._esquisse?T.areaM2(f.geom):null,bo=D.bo||{};
   const parts=lang==='both'?['fr','ar']:[lang];PH={};
   if(window.TBO_photos)for(const L of parts){try{PH[L]=await window.TBO_photos.html(D,L)}catch(e){}}
   $('#note').innerHTML=parts.map(L=>section(L,f,bo,area)).join('');

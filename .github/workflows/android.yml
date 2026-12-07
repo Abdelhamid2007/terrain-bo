@@ -43,7 +43,7 @@ jobs:
       - name: Permissions (GPS, appareil photo, empreinte)
         run: |
           M=android/app/src/main/AndroidManifest.xml
-          for P in ACCESS_FINE_LOCATION ACCESS_COARSE_LOCATION CAMERA USE_BIOMETRIC; do
+          for P in ACCESS_FINE_LOCATION ACCESS_COARSE_LOCATION CAMERA USE_BIOMETRIC RECORD_AUDIO; do
             grep -q "android.permission.$P\"" "$M" || sed -i "s#</manifest>#    <uses-permission android:name=\"android.permission.$P\" />\n</manifest>#" "$M"
           done
           grep -q 'android.hardware.camera"' "$M" || sed -i 's#</manifest>#    <uses-feature android:name="android.hardware.camera" android:required="false" />\n    <uses-feature android:name="android.hardware.location.gps" android:required="false" />\n</manifest>#' "$M"
@@ -69,7 +69,7 @@ jobs:
       - name: Version
         run: |
           N=${{ github.run_number }}
-          sed -i "s/versionCode [0-9]*/versionCode $((1100 + N))/; s/versionName \"[^\"]*\"/versionName \"11.$N\"/" android/app/build.gradle
+          sed -i "s/versionCode [0-9]*/versionCode $((1200 + N))/; s/versionName \"[^\"]*\"/versionName \"12.$N\"/" android/app/build.gradle
           grep -E 'versionCode|versionName' android/app/build.gradle
 
       - name: Synchronisation Capacitor
@@ -107,7 +107,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          NOTE="Terrain BO pour Android, version 11.${{ github.run_number }} (signature : $SIGNATURE). Téléchargez Terrain-BO.apk, ouvrez-le sur le téléphone et autorisez l'installation depuis cette source. Document et outil indicatifs."
+          NOTE="Terrain BO pour Android, version 12.${{ github.run_number }} (signature : $SIGNATURE). Téléchargez Terrain-BO.apk, ouvrez-le sur le téléphone et autorisez l'installation depuis cette source. Document et outil indicatifs."
           gh release view apk-latest >/dev/null 2>&1 || gh release create apk-latest --title "Terrain BO – application Android" --notes "$NOTE" --latest
           gh release edit apk-latest --notes "$NOTE"
           gh release upload apk-latest Terrain-BO.apk --clobber

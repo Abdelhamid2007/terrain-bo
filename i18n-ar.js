@@ -195,7 +195,7 @@ window.TBO_AR={
 "Pour une correction plus complète par Claude, enregistrez votre clé API à l'étape 3.": "لتصحيح أشمل بواسطة Claude، سجل مفتاح API في المرحلة 3.",
 "Voir le texte corrigé par Claude et les corrections": "عرض النص المصحح من Claude والتصحيحات",
 "4. Dossier PDF": "4. ملف PDF",
-"Français": "الفرنسية",
+"Français": "Français",
 "Les deux": "الاثنتان",
 "Le dossier s'ouvre en aperçu : « Imprimer / PDF » puis « Enregistrer au format PDF ».": "يفتح الملف للمعاينة: «طباعة / PDF» ثم «حفظ بصيغة PDF».",
 "Clé API Claude": "مفتاح Claude API",
@@ -408,7 +408,77 @@ window.TBO_AR={
 "Photo enregistrée, sans position GPS": "تم حفظ الصورة دون موقع GPS",
 "Photo illisible": "صورة غير مقروءة",
 "Aucune parcelle dans ce dossier": "لا توجد قطعة في هذا الملف",
-"Sauvegarde prête : gardez ce fichier (Drive, WhatsApp à vous-même, clé USB…).": "النسخة الاحتياطية جاهزة: احتفظ بهذا الملف (Drive، واتساب لنفسك، مفتاح USB…)."
+"Sauvegarde prête : gardez ce fichier (Drive, WhatsApp à vous-même, clé USB…).": "النسخة الاحتياطية جاهزة: احتفظ بهذا الملف (Drive، واتساب لنفسك، مفتاح USB…).",
+"Infos complémentaires": "معلومات إضافية",
+"📍 Localisation et relief": "📍 الموقع والتضاريس",
+"Placez d’abord la parcelle (bornes ou esquisse) pour connaître la commune et l’altitude.": "ضع القطعة أولا (أنصاب أو تصميم تقريبي) لمعرفة الجماعة والارتفاع.",
+"Commune : en attente de réseau.": "الجماعة: في انتظار الشبكة.",
+"Relief issu d’un modèle à 90 m : indicatif, ne remplace pas un levé topographique.": "التضاريس مأخوذة من نموذج بدقة 90 م: إرشادية، ولا تعوض الرفع الطبوغرافي.",
+"Chercher un douar, un lieu-dit…": "ابحث عن دوار أو مكان…",
+"Recherche…": "جاري البحث…",
+"Aucun lieu trouvé. Essayez une autre orthographe (en français ou en arabe).": "لم يتم العثور على أي مكان. جرب كتابة أخرى (بالفرنسية أو العربية).",
+"Carte placée sur le lieu trouvé. Vous pouvez y poser une esquisse.": "تم وضع الخريطة على المكان. يمكنك وضع تصميم تقريبي هناك.",
+"🗺 Autour du terrain": "🗺 محيط العقار",
+"Routes, pistes, oueds, douars et bâtiments proches, d’après OpenStreetMap.": "الطرق والمسالك والوديان والدواوير والبنايات القريبة، حسب OpenStreetMap.",
+"Voir ce qu’il y a autour": "عرض ما يحيط بالعقار",
+"Recherche autour du terrain…": "جاري البحث حول العقار…",
+"🛰 Images satellite anciennes": "🛰 صور الأقمار الصناعية القديمة",
+"Images satellite anciennes": "صور الأقمار الصناعية القديمة",
+"Version d’archive Esri : la date est celle de la publication, l’image peut être plus ancienne.": "نسخة من أرشيف Esri: التاريخ هو تاريخ النشر، وقد تكون الصورة أقدم.",
+"Archives satellite indisponibles": "أرشيف الأقمار الصناعية غير متاح",
+"🏛 Conservation foncière": "🏛 المحافظة العقارية",
+"🏛 Conservation foncière ✓": "🏛 المحافظة العقارية ✓",
+"La Conservation (ANCFCC) n’a pas de service ouvert aux applications : vérifiez sur son site avec votre compte, ou photographiez un certificat de propriété.": "لا توفر المحافظة العقارية (ANCFCC) خدمة مفتوحة للتطبيقات: تحقق عبر موقعها بحسابك، أو صوّر شهادة الملكية.",
+"Vérifier à la Conservation": "التحقق لدى المحافظة",
+"📷 Lire un certificat": "📷 قراءة شهادة",
+"Titre": "الرسم",
+"Propriétaire(s)": "المالك(ون)",
+"Superficie": "المساحة",
+"Charges": "التحملات",
+"Aucune inscrite": "لا شيء مقيد",
+"Date": "التاريخ",
+"✓ Pas d’écart relevé avec l’avis du BO.": "✓ لا فرق مع إعلان الجريدة الرسمية.",
+"L’agent intelligent lit le certificat… (20 à 60 secondes)": "الوكيل الذكي يقرأ الشهادة… (20 إلى 60 ثانية)",
+"Agent intelligent indisponible.": "الوكيل الذكي غير متاح.",
+"💰 Prix de référence": "💰 الثمن المرجعي",
+"💰 Prix de référence ✓": "💰 الثمن المرجعي ✓",
+"À saisir vous-même à partir de ventes ou d’annonces récentes de la zone. Aucun prix n’est inventé par l’application.": "أدخله بنفسك انطلاقا من بيوعات أو إعلانات حديثة بالمنطقة. التطبيق لا يخترع أي ثمن.",
+"Min DH/m²": "أدنى درهم/م²",
+"Max DH/m²": "أقصى درهم/م²",
+"Source (ex. 3 annonces, vente voisine de 2025)": "المصدر (مثلا 3 إعلانات، بيع مجاور سنة 2025)",
+"Estimation indicative :": "تقدير إرشادي:",
+"Voir des annonces sur Internet": "عرض إعلانات على الإنترنت",
+"🎤 Observations de terrain": "🎤 ملاحظات ميدانية",
+"🎤 Observations de terrain ✓": "🎤 ملاحظات ميدانية ✓",
+"Accès, clôture, constructions, voisins, eau, électricité…": "المدخل، السياج، البنايات، الجيران، الماء، الكهرباء…",
+"🎤 Dicter": "🎤 إملاء",
+"🎤 Parlez…": "🎤 تكلم…",
+"Rien entendu, réessayez.": "لم يُسمع شيء، أعد المحاولة.",
+"Dictée non disponible dans ce navigateur : utilisez le micro du clavier.": "الإملاء غير متاح في هذا المتصفح: استعمل ميكروفون لوحة المفاتيح.",
+"Dictée non disponible sur ce téléphone : utilisez le micro du clavier.": "الإملاء غير متاح على هذا الهاتف: استعمل ميكروفون لوحة المفاتيح.",
+"Micro refusé : autorisez-le dans les réglages.": "تم رفض الميكروفون: اسمح به في الإعدادات.",
+"Usage": "الاستعمال",
+"Dossier standard": "ملف عادي",
+"Achat / vente": "شراء / بيع",
+"Permis de construire": "رخصة البناء",
+"Expertise / évaluation": "خبرة / تقييم",
+"Synchronisation et partage": "المزامنة والمشاركة",
+"Retrouvez vos dossiers sur un autre téléphone, ou travaillez à plusieurs : chacun entre le même code. Le code sert aussi de clé de chiffrement : sans lui, personne ne peut lire vos dossiers, pas même le relais.": "استرجع ملفاتك على هاتف آخر، أو اشتغل مع آخرين: يدخل كل واحد نفس الرمز. الرمز هو أيضا مفتاح التشفير: بدونه لا يمكن لأحد قراءة ملفاتك، ولا حتى المرحّل.",
+"Créer mon espace": "إنشاء فضائي",
+"Rejoindre": "الانضمام",
+"Code reçu (XXXXX-XXXXX-XXXXX-XXXXX)": "الرمز المتوصل به (XXXXX-XXXXX-XXXXX-XXXXX)",
+"Synchroniser maintenant": "المزامنة الآن",
+"Afficher le code": "إظهار الرمز",
+"Quitter l’espace": "مغادرة الفضاء",
+"Confirmer : quitter": "تأكيد المغادرة",
+"Gardez ce code secret. Donnez-le seulement aux personnes qui doivent voir et modifier vos dossiers. Notez-le : s’il est perdu, la copie en ligne ne peut pas être relue.": "احتفظ بهذا الرمز سرا. لا تعطه إلا للأشخاص الذين يجب أن يروا ملفاتك ويعدلوها. دوّنه: إذا ضاع، لا يمكن قراءة النسخة المحفوظة على الإنترنت.",
+"Copier le code": "نسخ الرمز",
+"Envoyer": "إرسال",
+"Code copié.": "تم نسخ الرمز.",
+"Code incomplet : il compte 20 lettres et chiffres.": "الرمز ناقص: يتكون من 20 حرفا ورقما.",
+"Espace quitté. Vos dossiers restent sur ce téléphone.": "تمت مغادرة الفضاء. ملفاتك تبقى على هذا الهاتف.",
+"Pas de réseau : la synchronisation se fera au retour de la connexion.": "لا توجد شبكة: ستتم المزامنة عند عودة الاتصال.",
+"Certificat lu. Vérifiez chaque information.": "تمت قراءة الشهادة. تحقق من كل معلومة."
 },
 "patterns": [
 [
@@ -622,6 +692,50 @@ window.TBO_AR={
 [
 "Mesure GPS : (.+)",
 "قياس GPS: $1"
+],
+[
+"🗺 Autour du terrain \\((\\d+)\\)",
+"🗺 محيط العقار ($1)"
+],
+[
+"(\\d+) bâtiment\\(s\\) cartographié\\(s\\) à moins de 150 m\\. Données OpenStreetMap du (.+), souvent incomplètes à la campagne\\.",
+"$1 بناية مسجلة على الخريطة على بعد أقل من 150 م. معطيات OpenStreetMap بتاريخ $2، وغالبا ما تكون ناقصة في البادية."
+],
+[
+"Altitude (\\d+) à (\\d+) m · pente estimée ([\\d.]+) %",
+"الارتفاع من $1 إلى $2 م · الانحدار التقديري $3 %"
+],
+[
+"Altitude (\\d+) m · pente estimée ([\\d.]+) %",
+"الارتفاع $1 م · الانحدار التقديري $2 %"
+],
+[
+"Lu automatiquement sur la photo le (.+) : vérifiez sur l’original\\.",
+"قُرئت آليا من الصورة بتاريخ $1: تحقق من الأصل."
+],
+[
+"pour ([\\d  ]+) m²\\.",
+"مقابل $1 م²."
+],
+[
+"Numéro (.+) copié\\. Connectez-vous aux e-services de l’ANCFCC et collez-le\\.",
+"تم نسخ الرقم $1. ادخل إلى الخدمات الإلكترونية للمحافظة العقارية والصقه."
+],
+[
+"Synchronisé : (\\d+) dossier\\(s\\) reçu\\(s\\), (\\d+) envoyé\\(s\\)\\.",
+"تمت المزامنة: $1 ملف(ات) مستلمة، $2 مرسلة."
+],
+[
+"Synchronisation impossible : (.+)",
+"تعذرت المزامنة: $1"
+],
+[
+"Vos dossiers sont copiés, chiffrés, dans votre espace\\.(.*)",
+"ملفاتك منسوخة ومشفرة في فضائك.$1"
+],
+[
+"Dernière synchronisation : (.+)\\.",
+"آخر مزامنة: $1."
 ]
 ]
 };

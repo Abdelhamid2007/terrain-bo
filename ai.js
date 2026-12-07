@@ -30,7 +30,7 @@ async function callClaude(task,content,image){
   const client=new Anthropic({apiKey:key,dangerouslyAllowBrowser:true});let r;
   try{r=await client.beta.messages.create({model:P.model,max_tokens:t.max_tokens,betas:['server-side-fallback-2026-07-01'],fallbacks:'default',
     output_config:{effort:t.effort,format:{type:'json_schema',schema:t.schema}},system:t.system,messages:[{role:'user',content:image?[{type:'image',source:{type:'base64',media_type:image.media_type,data:image.data}},{type:'text',text:content}]:content}]})}
-  catch(e){const st=e?.status;T.track&&T.track('erreur_ia');throw new Error(st===401?T.tr('Clé API refusée : vérifiez-la.'):st===429?T.tr('Trop de demandes : réessayez dans une minute.'):st===529||st>=500?T.tr('L’agent intelligent est très sollicité : réessayez dans une minute.'):!st?T.tr('L’agent intelligent ne répond pas : vérifiez Internet.'):'Erreur Claude '+st)}
+  catch(e){const st=e?.status;T.track&&T.track('erreur_ia');throw new Error(st===401?T.tr('Clé API refusée : vérifiez-la.'):st===429?T.tr('Trop de demandes : réessayez dans une minute.'):st===529||st>=500?T.tr('L’agent intelligent est très sollicité : réessayez dans une minute.'):!st?T.tr('L’agent intelligent ne répond pas : vérifiez Internet.'):'Erreur de l’agent intelligent '+st)}
   if(r.stop_reason==='refusal')throw new Error(T.tr('L’agent intelligent a refusé de traiter ce dossier.'));
   if(r.stop_reason==='max_tokens')throw new Error(T.tr('Réponse trop longue, réessayez.'));
   return {data:JSON.parse(r.content.filter(b=>b.type==='text').map(b=>b.text).join('')),model:r.model}}
@@ -38,6 +38,11 @@ async function callClaude(task,content,image){
 function buildInput(D){const f=T.S.features.find(x=>x.id===D.featureId),bo=D.bo||{};
   const lines=[`Dossier : ${D.type==='TF'?'titre foncier':'réquisition'} n° ${D.numero}`,'',`TEXTE DE L'AVIS DU BULLETIN OFFICIEL :`,D.boTexte||'(aucun)','',
     `CHAMPS DÉJÀ LUS AUTOMATIQUEMENT (à vérifier) :`,JSON.stringify(bo,null,1)];
+  if(D.cf)lines.push('','CERTIFICAT DE PROPRIÉTÉ LU SUR PHOTO (Conservation foncière, à vérifier) :',JSON.stringify(D.cf,null,1));
+  if(D.admin||D.relief||D.osm)lines.push('','ENVIRONNEMENT (sources publiques, indicatif) :',JSON.stringify({localisation:D.admin||null,relief:D.relief||null,autour:D.osm?D.osm.items.slice(0,25):null},null,1));
+  if(D.observations)lines.push('','OBSERVATIONS DE TERRAIN (saisies par l’utilisateur) :',D.observations);
+  if(D.prix&&D.prix.min)lines.push('','PRIX DE RÉFÉRENCE SAISI PAR L’UTILISATEUR (indicatif) :',JSON.stringify(D.prix));
+  if(D.modele&&D.modele!=='standard')lines.push('','USAGE DU DOSSIER : '+D.modele);
   if(f&&f.geom.type==='Polygon'){const pp=T.planParts(f);
     lines.push('',f.props._esquisse?`ESQUISSE INDICATIVE NON BORNÉE (${pp.z==='EPSG:26191'?'Lambert Nord Maroc':'Lambert Sud Maroc'}) : la superficie déclarée a été placée à la main, position, forme et orientation estimées. Ce n'est PAS un levé : ne compare pas les superficies, signale que le bornage reste à faire.`:`LEVÉ DE TERRAIN (${pp.z==='EPSG:26191'?'Lambert Nord Maroc':'Lambert Sud Maroc'}) :`,...pp.V.map((v,i)=>`B${i+1} : E=${v[0].toFixed(2)} N=${v[1].toFixed(2)}`),
       ...pp.sides.map(s=>`Côté B${s.a}-B${s.b} : ${s.d.toFixed(2)} m`),`Superficie levée : ${T.haACa(pp.area)} (${Math.round(pp.area)} m²)`);
@@ -85,6 +90,8 @@ function imgB64(file,max=1600){return new Promise((ok,ko)=>{const u=URL.createOb
   im.onerror=()=>{URL.revokeObjectURL(u);ko(new Error(T.tr('Photo illisible : essayez une autre image (JPEG ou PNG).')))};im.src=u})}
 window.TBO_lirePlan=async file=>{const image=await imgB64(file);
   const {data}=await callClaude('bornes','Lis les bornes et leurs coordonnées sur ce document.',image);T.track&&T.track('ia_ocr');return data};
+window.TBO_lireCertificat=async file=>{const image=await imgB64(file,2000);
+  const {data}=await callClaude('certificat','Lis ce certificat de propriété de la Conservation foncière.',image);T.track&&T.track('ia_cert');return data};
 window.TBO_agentDispo=()=>dispo();
 
 /* Section du PDF */

@@ -18,7 +18,7 @@ const BO = 'https://bo.ai.mmsp.gov.ma';
 const SITE = 'https://abdelhamid2007.github.io';
 const PROMPTS_URL = SITE + '/terrain-bo/prompts.json';
 const ALLOWED_ORIGINS = [SITE, 'https://localhost', 'capacitor://localhost', 'http://localhost']; // site + application Android/iOS
-const EVENTS = ['ouverture', 'recherche_num', 'recherche_nom', 'avis_importe', 'avis_absent', 'bornes', 'pdf', 'ia_fiche', 'ia_ocr', 'essai', 'tuto', 'export', 'erreur_bo', 'erreur_ia', 'langue_ar'];
+const EVENTS = ['ouverture', 'recherche_num', 'recherche_nom', 'avis_importe', 'avis_absent', 'bornes', 'pdf', 'ia_fiche', 'ia_ocr', 'ia_cert', 'osm', 'sync', 'vocal', 'qr', 'essai', 'tuto', 'export', 'erreur_bo', 'erreur_ia', 'langue_ar'];
 
 const day = () => new Date().toISOString().slice(0, 10);
 const json = (o, status, cors) => new Response(JSON.stringify(o), { status, headers: { ...cors, 'Content-Type': 'application/json; charset=utf-8' } });
@@ -46,9 +46,9 @@ async function claude(request, env, cors) {
   if (!env.ANTHROPIC_API_KEY) return json({ error: 'L’agent intelligent n\'est pas activé sur ce relais.', code: 'off' }, 503, cors);
   let body; try { body = await request.json(); } catch { return json({ error: 'Demande illisible', code: 'bad' }, 400, cors); }
   const task = body && body.task, content = String(body && body.content || '');
-  if (!['fiche', 'ocr', 'bornes'].includes(task) || !content || content.length > 40000) return json({ error: 'Demande refusée', code: 'bad' }, 400, cors);
+  if (!['fiche', 'ocr', 'bornes', 'certificat'].includes(task) || !content || content.length > 40000) return json({ error: 'Demande refusée', code: 'bad' }, 400, cors);
   let image = null;
-  if (task === 'bornes') {
+  if (task === 'bornes' || task === 'certificat') {
     const im = body.image || {};
     if (!['image/jpeg', 'image/png', 'image/webp'].includes(im.media_type) || typeof im.data !== 'string' || im.data.length > 7000000 || !/^[A-Za-z0-9+/=]+$/.test(im.data.slice(0, 200)))
       return json({ error: 'Photo refusée (format JPEG, PNG ou WebP, 5 Mo au plus).', code: 'bad' }, 400, cors);
@@ -88,6 +88,36 @@ async function claude(request, env, cors) {
   return json({ data, model: m.model, restant: Math.max(0, limIp - nIp - 1) }, 200, cors);
 }
 
+/* Synchronisation chiffrée : le téléphone chiffre chaque dossier (AES-GCM) avec le code de l'espace avant l'envoi.
+   Le relais ne voit qu'un identifiant d'espace (empreinte du code) et des données illisibles. */
+async function sync(request, env, url, cors) {
+  if (!env.TBO) return json({ error: 'Synchronisation non activée (espace KV TBO manquant).', code: 'off' }, 503, cors);
+  const m = url.pathname.match(/^\/api\/sync\/([0-9a-f]{64})(?:\/([A-Za-z0-9_-]{1,80}))?$/);
+  if (!m) return json({ error: 'Adresse invalide', code: 'bad' }, 400, cors);
+  const [, space, doc] = m, pre = 's:' + space + ':';
+  if (request.method === 'GET' && !doc) {
+    const out = {}; let cursor;
+    do { const l = await env.TBO.list({ prefix: pre, cursor }); for (const k of l.keys) out[k.name.slice(pre.length)] = (k.metadata && k.metadata.t) || 0; cursor = l.list_complete ? null : l.cursor; } while (cursor);
+    return json({ docs: out }, 200, cors);
+  }
+  if (request.method === 'GET' && doc) {
+    const v = await env.TBO.get(pre + doc);
+    return v ? new Response(v, { headers: { ...cors, 'Content-Type': 'application/json' } }) : json({ error: 'Absent' }, 404, cors);
+  }
+  if (request.method === 'PUT' && doc) {
+    const body = await request.text();
+    if (body.length > 20000000) return json({ error: 'Dossier trop lourd pour la synchronisation (photos ?).', code: 'big' }, 413, cors);
+    let o; try { o = JSON.parse(body); } catch { return json({ error: 'Demande illisible', code: 'bad' }, 400, cors); }
+    if (!o || typeof o.iv !== 'string' || typeof o.data !== 'string' || typeof o.t !== 'number') return json({ error: 'Demande illisible', code: 'bad' }, 400, cors);
+    const wk = 'synclim:' + day() + ':' + space.slice(0, 16);
+    if ((await peek(env, wk)) >= (parseInt(env.LIMITE_SYNC) || 300)) return json({ error: 'Trop de synchronisations aujourd’hui, réessayez demain.', code: 'quota' }, 429, cors);
+    await env.TBO.put(pre + doc, body, { metadata: { t: o.t }, expirationTtl: 400 * 86400 });
+    await incr(env, wk);
+    return json({ ok: true }, 200, cors);
+  }
+  return json({ error: 'Méthode refusée' }, 405, cors);
+}
+
 async function stats(url, env, cors) {
   if (!env.STATS_CODE || url.searchParams.get('code') !== env.STATS_CODE) return json({ error: 'Code requis' }, 403, cors);
   if (!env.TBO) return json({ error: 'Aucun espace KV lié (TBO)' }, 503, cors);
@@ -105,7 +135,7 @@ export default {
     const origin = request.headers.get('Origin') || '';
     const cors = {
       'Access-Control-Allow-Origin': ALLOWED_ORIGINS.includes(origin) ? origin : ALLOWED_ORIGINS[0],
-      'Access-Control-Allow-Methods': 'GET, POST, OPTIONS',
+      'Access-Control-Allow-Methods': 'GET, POST, PUT, OPTIONS',
       'Access-Control-Allow-Headers': 'Content-Type',
       'Access-Control-Max-Age': '86400',
     };
@@ -124,6 +154,10 @@ export default {
       return new Response(null, { status: 204, headers: cors });
     }
     if (url.pathname === '/stats') return stats(url, env, cors);
+    if (url.pathname.startsWith('/api/sync/')) {
+      if (!fromSite) return json({ error: 'Origine refusée' }, 403, cors);
+      return sync(request, env, url, cors);
+    }
 
     const okSearch = request.method === 'POST' && url.pathname === '/api/search';
     const okPdf = request.method === 'GET' && /^\/api\/usecases\/bulletinOfficiel\/documents\/[^/]+\/pdf$/.test(url.pathname);

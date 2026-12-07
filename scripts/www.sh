@@ -4,6 +4,6 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 rm -rf www && mkdir -p www/lib
 cp index.html manifest.webmanifest icon.svg prompts.json www/
-for f in app.js dossier.js ai.js i18n-ar.js esquisse.js guide.js outils.js mobile.js carte.js; do cp "$f" www/; done
+for f in app.js dossier.js ai.js i18n-ar.js esquisse.js guide.js outils.js mobile.js carte.js terrain.js sync.js; do cp "$f" www/; done
 cp lib/* www/lib/
 echo "www/ prêt : $(ls www | wc -l) éléments"

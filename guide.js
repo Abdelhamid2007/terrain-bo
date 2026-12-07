@@ -4,7 +4,7 @@
 const T=window.TBO,$=s=>document.querySelector(s),esc=T.esc,S=()=>T.S;
 const LS=k=>{try{return localStorage.getItem('terrain-bo:'+k)}catch(e){return null}};
 const LSset=(k,v)=>{try{v===null?localStorage.removeItem('terrain-bo:'+k):localStorage.setItem('terrain-bo:'+k,v)}catch(e){}};
-const VERSION='11 (décembre 2026)';
+const VERSION='12 (décembre 2026)';
 const LANG=LS('lang')==='ar'?'ar':'fr';
 
 /* ---------- Langue (FR / AR) ---------- */
@@ -155,7 +155,7 @@ function openHelp(){const last=+LS('derniereSauvegarde')||0;
   <h3>Mes dossiers</h3>
   <p class="mut">${nDossiers()} dossier(s) et ${nTerrains()} terrain(s) sont enregistrés sur cet appareil seulement. ${last?'Dernière sauvegarde : '+new Date(last).toLocaleDateString('fr-FR')+'.':'Aucune sauvegarde pour l\'instant.'}</p>
   <div class="row"><button class="btn pri" id="hSave">Sauvegarder mes dossiers</button><label class="btn" style="display:inline-flex;align-items:center;margin:0">Restaurer une sauvegarde<input type="file" accept=".json,application/json" id="hRest" hidden></label></div>
-  <p class="mut">La restauration ajoute les dossiers du fichier à ceux de l'appareil, sans rien effacer. Les photos sont comprises dans la sauvegarde.</p><div id="hDos"></div>
+  <p class="mut">La restauration ajoute les dossiers du fichier à ceux de l'appareil, sans rien effacer. Les photos sont comprises dans la sauvegarde.</p><div id="hDos"></div><div id="hSync"></div>
   <h3>Langue</h3><div class="row"><button class="btn${LANG==='fr'?' pri':''}" id="hFr" data-noi18n>Français</button><button class="btn${LANG==='ar'?' pri':''}" id="hAr" data-noi18n>العربية</button></div>
   <h3>Mots du métier</h3><dl class="gloss">${GL.map(g=>`<dt>${esc(g[2])}</dt><dd>${esc(g[3])}</dd>`).join('')}</dl>
   <h3>Réglages</h3>
@@ -167,15 +167,15 @@ function openHelp(){const last=+LS('derniereSauvegarde')||0;
   $('#hFr').onclick=()=>LANG!=='fr'&&setLang('fr');$('#hAr').onclick=()=>LANG!=='ar'&&setLang('ar');
   $('#hExp').onchange=e=>{LSset('expert',e.target.checked?'1':null);document.body.classList.toggle('simple',!e.target.checked)};
   $('#hStat').onchange=e=>LSset('nostats',e.target.checked?null:'1');
-  $('#hAbout').onclick=openAbout;$('#hClose').onclick=gClose;window.TBO_helpPlus&&TBO_helpPlus()}
+  $('#hAbout').onclick=openAbout;$('#hClose').onclick=gClose;window.TBO_helpPlus&&TBO_helpPlus();window.TBO_syncUI&&TBO_syncUI()}
 T.openHelp=openHelp;
 
 /* ---------- À propos ---------- */
 function openAbout(){gOpen(`<div class="about-h"><img src="icon.svg" alt="" width="64" height="64"><div><h2 style="margin:0">Terrain BO</h2><div class="mut">Version ${VERSION}</div></div></div>
   <p><b>${esc(T.LEGAL.credit[LANG])}</b></p>
   <p>Terrain BO aide à préparer le dossier d'un terrain au Maroc : il retrouve l'avis publié au Bulletin Officiel, lit ses informations, place les bornes et produit un dossier PDF en français et en arabe, avec un plan.</p>
-  <h3>Sources</h3><ul><li>Bulletin Officiel du Royaume du Maroc, via son moteur de recherche public bo.ai.mmsp.gov.ma.</li><li>Fonds de carte : OpenStreetMap et ses contributeurs, et Esri pour l'image satellite.</li><li>Fiche terrain, lecture des plans et correction de texte : agent intelligent fourni par Anthropic, sur demande de l'utilisateur.</li></ul>
-  <h3>Confidentialité</h3><ul><li>Vos dossiers, bornes et photos restent sur votre appareil. Ils ne sont envoyés à personne.</li>
+  <h3>Sources</h3><ul><li>Bulletin Officiel du Royaume du Maroc, via son moteur de recherche public bo.ai.mmsp.gov.ma.</li><li>Fonds de carte : OpenStreetMap et ses contributeurs, et Esri pour l'image satellite (et ses archives Wayback).</li><li>Environnement du terrain : OpenStreetMap (Overpass, Nominatim) et modèle de terrain Copernicus DEM via Open-Meteo.</li><li>Fiche terrain, lecture des plans et correction de texte : agent intelligent fourni par Anthropic, sur demande de l'utilisateur.</li></ul>
+  <h3>Confidentialité</h3><ul><li>Vos dossiers, bornes et photos restent sur votre appareil. Si vous activez la synchronisation, ils sont copiés chiffrés sur le relais : seul le code de votre espace permet de les lire.</li><li>Pour la commune, l'altitude et les alentours, seule la position du terrain est envoyée à OpenStreetMap et à Open-Meteo, sans nom ni numéro.</li>
    <li>Quand vous faites appel à l’agent intelligent, le texte de l'avis et les bornes de ce dossier sont envoyés à Anthropic pour la rédiger.</li>
    <li>Les statistiques anonymes comptent seulement le nombre d'actions par jour (recherches, PDF…), sans nom, numéro ni adresse. Vous pouvez les couper dans l'Aide.</li></ul>
   <h3>Mentions légales</h3>${T.legalHtml('fr')}${T.legalHtml('ar')}

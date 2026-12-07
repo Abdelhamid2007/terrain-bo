@@ -387,5 +387,103 @@
     }
    }
   }
+ },
+ "certificat": {
+  "effort": "medium",
+  "max_tokens": 8000,
+  "system": "Tu lis la photo d'un certificat de propriété (ou d'une note de renseignements) délivré par la Conservation foncière marocaine (ANCFCC), en arabe ou en français.\nExtrais exactement ce qui est écrit, sans rien inventer ni deviner :\n- titre : numéro du titre foncier tel qu'écrit (ex. 12345/03) ; vide si absent.\n- propriete : nom de la propriété dite.\n- proprietaires : chaque propriétaire inscrit avec sa part (ex. 1/2, totalité) ; part vide si non indiquée.\n- superficie_txt : la contenance telle qu'écrite (ex. 1 ha 20 a 15 ca) ; superficie_m2 : la même en mètres carrés si tu peux la convertir sans ambiguïté, sinon 0.\n- charges : chaque inscription ou charge (hypothèque, saisie, servitude, prénotation, bail…) avec nature, bénéficiaire, montant et date tels qu'écrits ; liste vide si le document dit qu'il n'y en a pas.\n- date_certificat : date de délivrance du document au format AAAA-MM-JJ si lisible, sinon vide.\n- conservation : conservation foncière qui l'a délivré.\n- lisibilite : bonne, moyenne ou faible.\n- remarques : en français, court : parties illisibles, doutes, type exact du document.\nÉcris les noms de personnes et de lieux dans la langue du document.",
+  "schema": {
+   "type": "object",
+   "additionalProperties": false,
+   "required": [
+    "titre",
+    "propriete",
+    "proprietaires",
+    "superficie_txt",
+    "superficie_m2",
+    "charges",
+    "date_certificat",
+    "conservation",
+    "lisibilite",
+    "remarques"
+   ],
+   "properties": {
+    "titre": {
+     "type": "string"
+    },
+    "propriete": {
+     "type": "string"
+    },
+    "proprietaires": {
+     "type": "array",
+     "items": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+       "nom",
+       "part"
+      ],
+      "properties": {
+       "nom": {
+        "type": "string"
+       },
+       "part": {
+        "type": "string"
+       }
+      }
+     }
+    },
+    "superficie_txt": {
+     "type": "string"
+    },
+    "superficie_m2": {
+     "type": "number"
+    },
+    "charges": {
+     "type": "array",
+     "items": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+       "nature",
+       "beneficiaire",
+       "montant",
+       "date"
+      ],
+      "properties": {
+       "nature": {
+        "type": "string"
+       },
+       "beneficiaire": {
+        "type": "string"
+       },
+       "montant": {
+        "type": "string"
+       },
+       "date": {
+        "type": "string"
+       }
+      }
+     }
+    },
+    "date_certificat": {
+     "type": "string"
+    },
+    "conservation": {
+     "type": "string"
+    },
+    "lisibilite": {
+     "type": "string",
+     "enum": [
+      "bonne",
+      "moyenne",
+      "faible"
+     ]
+    },
+    "remarques": {
+     "type": "string"
+    }
+   }
+  }
  }
 }
