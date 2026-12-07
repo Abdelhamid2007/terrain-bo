@@ -55,6 +55,38 @@ async function generate(D){const key=getKey();if(!key)throw new Error('Clé API 
   const txt=r.content.filter(b=>b.type==='text').map(b=>b.text).join('');
   return {...JSON.parse(txt),date:new Date().toISOString(),modele:r.model}}
 
+/* Correction de l'avis (OCR) et extraction des champs par Claude */
+const CH=['requisition','titre','propriete','requerant','situation','consistance','superficie_txt','nord','est','sud','ouest','depot','origine','charges','conservation'];
+const OCR_SCHEMA={type:'object',additionalProperties:false,required:['texte_corrige','corrections','champs'],properties:{
+  texte_corrige:STR,
+  corrections:{type:'array',items:{type:'object',additionalProperties:false,required:['avant','apres'],properties:{avant:STR,apres:STR}}},
+  champs:{type:'object',additionalProperties:false,required:CH,properties:Object.fromEntries(CH.map(k=>[k,STR]))}}};
+const OCR_SYSTEM=`Tu corriges des avis fonciers du Bulletin Officiel du Maroc numérisés par OCR (arabe ou français, souvent des années 1910 à 1990).
+- Corrige uniquement les erreurs de numérisation : lettres confondues, hamzas manquantes, mots coupés ou collés, chiffres mal lus. Ne change ni le sens, ni les noms propres, ni les nombres, sauf erreur évidente.
+- N'ajoute aucune information absente du texte. Si un passage est illisible, laisse-le tel quel.
+- Garde le vocabulaire juridique d'époque (مطلب تسجيل, المحافظ على الأملاك العقارية…) : ce n'est pas une erreur.
+- corrections : la liste des changements faits, du plus important au moins important (au plus 40).
+- champs : extrais les informations de l'avis qui porte le numéro demandé (requisition, titre, propriété dite, requérant, situation, consistance, superficie telle qu'écrite, limites nord/est/sud/ouest, date de dépôt, origine de propriété, charges, ville de la conservation foncière). Dans les anciens avis, « يمينا » ou « قبلة » désignent le sud. Chaîne vide si l'information est absente.`;
+async function correctOCR(D){const key=getKey();if(!key)throw new Error('Clé API manquante');
+  let Anthropic;try{({default:Anthropic}=await import(SDK_URL))}catch(e){throw new Error('Impossible de charger le module Claude (connexion internet ?)')}
+  const client=new Anthropic({apiKey:key,dangerouslyAllowBrowser:true});let r;
+  try{r=await client.beta.messages.create({model:MODEL,max_tokens:16000,betas:['server-side-fallback-2026-07-01'],fallbacks:'default',
+    output_config:{effort:'medium',format:{type:'json_schema',schema:OCR_SCHEMA}},system:OCR_SYSTEM,
+    messages:[{role:'user',content:`Numéro demandé : ${D.numero} (${D.type==='TF'?'titre foncier':'réquisition'})\n\nTexte OCR de l'avis :\n${D.boTexte}`}]})}
+  catch(e){const st=e?.status;throw new Error(st===401?'Clé API refusée : vérifiez-la':st===429?'Trop de demandes : réessayez dans une minute':'Erreur Claude'+(st?' '+st:'')+' : '+(e?.message||e))}
+  if(r.stop_reason==='refusal')throw new Error('Claude a refusé de traiter ce texte');
+  if(r.stop_reason==='max_tokens')throw new Error('Texte trop long, réessayez');
+  return JSON.parse(r.content.filter(b=>b.type==='text').map(b=>b.text).join(''))}
+window.renderOCR=(D,done)=>{const box=$('#dOcrIA');if(!box)return;window.__ocrDone=done;
+  if(!getKey()){box.innerHTML='<p class="mut">Pour une correction plus complète par Claude, enregistrez votre clé API à l\'étape 3.</p>';return}
+  box.innerHTML=`<div class="row"><button class="btn" id="ocrGo">${D.ocr?'Recorriger':'Corriger le texte avec Claude'}</button></div>`;
+  $('#ocrGo').onclick=async()=>{const b=$('#ocrGo');b.disabled=true;b.textContent='Claude corrige le texte…';
+    try{const o=await correctOCR(D);D.ocr={texte_corrige:o.texte_corrige,corrections:o.corrections||[],date:new Date().toISOString()};
+      const bo=D.bo||{};for(const k of CH){const v=(o.champs?.[k]||'').trim();if(v)bo[k]=v}
+      if(bo.superficie_txt&&window.TBO_parseSurf)bo.superficie_m2=window.TBO_parseSurf(bo.superficie_txt);D.bo=bo;
+      T.toast('Texte corrigé et champs remplis par Claude : vérifiez-les');done()}
+    catch(e){T.toast(e.message,6000);b.disabled=false;b.textContent='Corriger le texte avec Claude'}}};
+
 /* Bloc dans la fenêtre du dossier */
 window.renderIA=(D,save)=>{const box=$('#dIA');if(!box)return;const key=getKey();
   box.innerHTML=`<h3>3. Fiche terrain par Claude (IA)</h3>
@@ -62,7 +94,7 @@ window.renderIA=(D,save)=>{const box=$('#dIA');if(!box)return;const key=getKey()
      :`<p class="mut">Collez votre clé API Claude une seule fois. Elle reste dans ce navigateur et n'est envoyée qu'à Anthropic.</p>
        <div class="row"><input id="iaKey" type="password" autocomplete="off" placeholder="sk-ant-…" style="flex:1"><button class="btn" id="iaKeySave">Enregistrer</button></div>`}
    <div id="iaOut" class="mut" style="margin-top:6px">${D.ia?`Fiche prête (${esc(new Date(D.ia.date).toLocaleString('fr-FR'))}, fiabilité ${esc(D.ia.fiabilite)}). Elle sera ajoutée au PDF.<div class="card" style="color:var(--ink)">${esc(D.ia.fr?.resume||'')}</div>`:''}</div>`;
-  if($('#iaKeySave'))$('#iaKeySave').onclick=()=>{const k=$('#iaKey').value.trim();if(!/^sk-ant-/.test(k)){T.toast('Ce n\'est pas une clé API Claude (elle commence par sk-ant-)');return}setKey(k);window.renderIA(D,save)};
+  if($('#iaKeySave'))$('#iaKeySave').onclick=()=>{const k=$('#iaKey').value.trim();if(!/^sk-ant-/.test(k)){T.toast('Ce n\'est pas une clé API Claude (elle commence par sk-ant-)');return}setKey(k);window.renderIA(D,save);if(window.renderOCR&&D.boTexte&&window.__ocrDone)window.renderOCR(D,window.__ocrDone)};
   if($('#iaKeyDel'))$('#iaKeyDel').onclick=()=>{setKey('');window.renderIA(D,save)};
   if($('#iaGo'))$('#iaGo').onclick=async()=>{const b=$('#iaGo'),out=$('#iaOut');if(!D.boTexte&&!D.featureId){T.toast('Ajoutez d\'abord l\'avis du BO ou les bornes');return}
     b.disabled=true;b.textContent='Claude rédige la fiche…';out.textContent='Cela prend en général 20 à 60 secondes.';

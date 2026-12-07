@@ -185,28 +185,51 @@ $('#finish').onclick=()=>{if(mode==='LineString'&&pts.length>=2){newFeature({typ
   else toast(mode?'Pas assez de sommets':'Aucune saisie en cours')};
 /* ================= Saisie par coordonnées E/N ================= */
 $('#enBtn').onclick=()=>{if(!HAS_PROJ){toast('Projection indisponible');return}
-  const z0=S.enZone||lambZone(map.getCenter().lat);
-  $('#formSheet').innerHTML=`<h2>Saisir par coordonnées E/N</h2>
-   <p class="mut">${mode&&mode!=='Point'?'Les sommets seront ajoutés à la saisie en cours.':'Un sommet par ligne, E puis N (séparés par espace, tabulation, ; ou ,). Un seul sommet donne un point.'}</p>
+  const z0=S.enZone||lambZone(map.getCenter().lat);let rows=(S.enDraft&&S.enDraft.length?S.enDraft:[{e:'',n:''},{e:'',n:''},{e:'',n:''},{e:'',n:''}]).map(r=>({...r}));
+  const num=v=>{const t=String(v||'').trim().replace(/\s/g,'').replace(',','.');return t===''?NaN:Number(t)};
+  const toLL=(z,e,n)=>{if(!(e>0&&n>0))return null;const [lng,lat]=proj4(z,'EPSG:4326',[e,n]);return (lat<20||lat>36.5||lng<-17.5||lng>-0.8)?null:[+lng.toFixed(7),+lat.toFixed(7)]};
+  const draw=()=>{const z=$('#enZ')?$('#enZ').value:z0;
+    $('#enRows').innerHTML=rows.map((r,i)=>{const e=num(r.e),n=num(r.n),empty=r.e===''&&r.n==='',ok=empty||!!toLL(z,e,n);
+      return `<div class="enr${ok?'':' bad'}"><b>B${i+1}</b><label class="sr" for="enE${i}">E de B${i+1}</label><input id="enE${i}" data-i="${i}" data-k="e" inputmode="decimal" placeholder="E (X) en m" value="${esc(r.e)}">
+        <label class="sr" for="enN${i}">N de B${i+1}</label><input id="enN${i}" data-i="${i}" data-k="n" inputmode="decimal" placeholder="N (Y) en m" value="${esc(r.n)}">
+        <button class="btn sm" data-del="${i}" aria-label="Supprimer B${i+1}" ${rows.length<=1?'disabled':''}>✕</button></div>`}).join('');
+    $('#enRows').querySelectorAll('input').forEach(inp=>{inp.oninput=()=>{const r=rows[+inp.dataset.i];r[inp.dataset.k]=inp.value;S.enDraft=rows;const zz=$('#enZ').value,empty=r.e===''&&r.n==='';inp.parentNode.classList.toggle('bad',!empty&&!toLL(zz,num(r.e),num(r.n)));status()};
+      inp.onpaste=ev=>{const t=(ev.clipboardData||window.clipboardData).getData('text');if(!/\n/.test(t.trim()))return;ev.preventDefault();pasteList(t,+inp.dataset.i)}});
+    $('#enRows').querySelectorAll('[data-del]').forEach(b=>b.onclick=()=>{rows.splice(+b.dataset.del,1);S.enDraft=rows;draw()});
+    status()};
+  const pts=()=>{const z=$('#enZ').value,out=[],bad=[];rows.forEach((r,i)=>{if(r.e===''&&r.n==='')return;const ll=toLL(z,num(r.e),num(r.n));if(ll)out.push(ll);else bad.push('B'+(i+1))});return {out,bad,z}};
+  const status=()=>{const {out,bad}=pts();let t=out.length+' borne(s) valide(s)';
+    if(out.length>=3){const a=areaM2({type:'Polygon',coordinates:[[...out,out[0]]]});t+=' · surface '+fmtArea(a)}
+    if(bad.length)t+=' · à corriger : '+bad.join(', ')+' (chiffres manquants ou hors du Maroc)';$('#enMsg').textContent=t};
+  const pasteList=(t,start=0)=>{const L=t.split(/\n/).map(l=>l.trim()).filter(Boolean).map(l=>l.replace(/,(?=\d{1,3}(\D|$))/g,'.').split(/[\s;,]+/).filter(x=>x!==''&&!isNaN(Number(x)))).filter(a=>a.length>=2).map(a=>{const [e,n]=a.length>=3?a.slice(-2):a;return {e,n}});
+    if(!L.length){toast('Aucune coordonnée reconnue');return}rows.splice(start,L.length,...L);rows=rows.filter((r,i)=>i<start+L.length||r.e!==''||r.n!=='');S.enDraft=rows;draw();toast(L.length+' borne(s) collée(s)')};
+  $('#formSheet').innerHTML=`<h2>Coordonnées des bornes</h2>
+   <p class="mut">Une case E et une case N par borne, dans l'ordre du tour de la parcelle.${mode&&mode!=='Point'?' Les bornes seront ajoutées à la saisie en cours.':''}</p>
    <label for="enZ">Système</label><select id="enZ">${['EPSG:26191','EPSG:26192'].map(z=>`<option value="${z}" ${z===z0?'selected':''}>${lambName(z)}</option>`).join('')}</select>
-   <label for="enT">Sommets (E N)</label><textarea id="enT" style="min-height:140px;font:15px ui-monospace,monospace" placeholder="365337.66 375751.99&#10;365654.82 375747.57&#10;365649.32 375352.94"></textarea>
-   ${mode&&mode!=='Point'?'':`<label for="enG">Type</label><select id="enG"><option value="auto">Automatique (1 = point, 2 = ligne, 3+ = polygone)</option><option value="LineString">Ligne</option><option value="Polygon">Polygone</option></select>`}
+   <div id="enRows" style="margin-top:10px"></div>
+   <div class="row" style="margin-top:6px"><button class="btn" id="enAdd">+ Ajouter une borne</button></div>
+   <details><summary class="mut" style="cursor:pointer;padding:6px 0">Coller une liste (Excel, plan de bornage)</summary>
+    <textarea id="enT" style="min-height:110px;font:15px ui-monospace,monospace" placeholder="365337.66 375751.99&#10;365654.82 375747.57"></textarea>
+    <button class="btn sm" id="enPaste">Remplir les cases</button></details>
+   ${mode&&mode!=='Point'?'':`<label for="enG">Type</label><select id="enG"><option value="auto">Automatique (1 = point, 2 = ligne, 3+ = parcelle)</option><option value="LineString">Ligne</option><option value="Polygon">Parcelle (polygone)</option></select>`}
    <div class="mut" id="enMsg" style="margin-top:6px"></div>
-   <div class="row" style="margin-top:12px"><button class="btn pri" id="enOk">Valider</button><button class="btn" id="enNo">Annuler</button></div>`;
-  $('#formModal').classList.add('open');
-  const parse=()=>{const z=$('#enZ').value,out=[],bad=[];$('#enT').value.split(/\n/).map(l=>l.trim()).filter(Boolean).forEach((l,i)=>{const n=l.replace(/,(?=\d{1,3}(\D|$))/g,'.').split(/[\s;,]+/).map(Number).filter(v=>!isNaN(v));
-      const [e,nn]=n.length>=3?n.slice(-2):n;if(n.length<2||!(e>0&&nn>0)){bad.push(i+1);return}const [lng,lat]=proj4(z,'EPSG:4326',[e,nn]);
-      if(lat<20||lat>36.5||lng<-17.5||lng>-0.8){bad.push(i+1);return}out.push([+lng.toFixed(7),+lat.toFixed(7)])});return {out,bad,z}};
-  $('#enT').oninput=()=>{const {out,bad}=parse();$('#enMsg').textContent=out.length+' sommet(s) valide(s)'+(bad.length?' · lignes ignorées : '+bad.join(', ')+' (hors Maroc ou mal écrites)':'')};
-  $('#enNo').onclick=closeForm;
-  $('#enOk').onclick=()=>{const {out,z}=parse();if(!out.length){toast('Aucun sommet valide');return}S.enZone=z;save();closeForm();
-    if(mode&&mode!=='Point'){out.forEach(p=>pts.push(p));drawTmp();map.fitBounds(L.latLngBounds(pts.map(p=>[p[1],p[0]])),{maxZoom:19});return}
+   <div class="row" style="margin-top:12px"><button class="btn pri" id="enOk">Valider</button><button class="btn" id="enClr">Vider</button><button class="btn" id="enNo">Annuler</button></div>`;
+  $('#formModal').classList.add('open');draw();
+  $('#enZ').onchange=draw;
+  $('#enAdd').onclick=()=>{rows.push({e:'',n:''});draw();$('#enE'+(rows.length-1)).focus()};
+  $('#enPaste').onclick=()=>pasteList($('#enT').value,rows.findIndex(r=>r.e===''&&r.n==='')>=0?rows.findIndex(r=>r.e===''&&r.n===''):rows.length);
+  $('#enClr').onclick=()=>{rows=[{e:'',n:''},{e:'',n:''},{e:'',n:''},{e:'',n:''}];S.enDraft=rows;draw()};
+  $('#enNo').onclick=()=>{save();closeForm()};
+  $('#enOk').onclick=()=>{const {out,bad,z}=pts();if(bad.length){toast('Corrigez d\'abord : '+bad.join(', '));return}if(!out.length){toast('Aucune borne saisie');return}
+    S.enZone=z;S.enDraft=null;save();closeForm();
+    if(mode&&mode!=='Point'){out.forEach(p=>pts_add(p));return}
     const g=$('#enG')?.value||'auto',t=g==='auto'?(out.length===1?'Point':out.length===2?'LineString':'Polygon'):g;
     if(mode)stopMode();
-    if(t==='Polygon'&&out.length<3||t==='LineString'&&out.length<2){toast('Pas assez de sommets pour ce type');return}
+    if(t==='Polygon'&&out.length<3||t==='LineString'&&out.length<2){toast('Pas assez de bornes pour ce type');return}
     const geom=t==='Point'?{type:'Point',coordinates:out[0]}:t==='LineString'?{type:'LineString',coordinates:out}:{type:'Polygon',coordinates:[[...out,out[0]]]};
     map.fitBounds(L.latLngBounds(out.map(p=>[p[1],p[0]])),{maxZoom:19});newFeature(geom)};
 };
+const pts_add=p=>{pts.push(p);drawTmp();map.fitBounds(L.latLngBounds(pts.map(q=>[q[1],q[0]])),{maxZoom:19})};
 const fmtArea=a=>a>=10000?(a/10000).toFixed(4)+' ha ('+Math.round(a).toLocaleString('fr-FR')+' m²)':a.toFixed(1)+' m²';
 function newFeature(geom){const ok=Object.entries(MODELS).filter(([k,m])=>m.geoms.includes(geom.type));
   const pre=window.TBO_prefill?window.TBO_prefill(geom):null;
@@ -263,7 +286,7 @@ function showNote(id){const f=evaluate(S.features.find(x=>x.id===id));const p=f.
   const allIssues=[...f.issues.map(i=>({...i,obj:'Terrain'})),...inside.flatMap(o=>o.issues.map(i=>({...i,obj:MODELS[o.model]?.nom||o.model})))];
   const vert=f.geom.coordinates[0].slice(0,-1).map((q,i)=>{const lq=toLambert(q[0],q[1],l?.z);return `<tr><td>S${i+1}</td><td class="num">${lq?lq.x.toFixed(2):q[0].toFixed(6)}</td><td class="num">${lq?lq.y.toFixed(2):q[1].toFixed(6)}</td></tr>`}).join('');
   const today=new Date().toLocaleDateString('fr-FR');
-  $('#note').innerHTML=`<div style="display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;align-items:start"><div><h1>Note de renseignements du terrain</h1><div>Établie le ${today} à partir des relevés de terrain</div></div><span class="stamp">DOCUMENT INDICATIF</span></div>
+  $('#note').innerHTML=`<div style="display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;align-items:start"><div><h1>Note de renseignements du terrain</h1><div>Établie le ${today} à partir des relevés de terrain</div></div><span class="badge">${LEGAL.badge.fr}</span></div>
   <h3>1. Identification</h3><table>
    <tr><th>Titre foncier</th><td>${esc(p.num_tf)||'—'}</td><th>Réquisition</th><td>${esc(p.num_requisition)||'—'}</td></tr>
    <tr><th>Statut foncier</th><td>${esc(p.statut)||'—'}</td><th>Commune</th><td>${esc(p.commune)||'—'}</td></tr>
@@ -339,12 +362,32 @@ function planParts(f){
    <g transform="translate(20,${DH-22})"><rect width="${barM*k/2}" height="6" fill="#111"/><rect x="${barM*k/2}" width="${barM*k/2}" height="6" fill="#fff" stroke="#111"/><text y="-4" font-size="10">0</text><text x="${barM*k}" y="-4" font-size="10" text-anchor="middle">${barM} m</text></g>
   </svg>`;
   return {svg,V,sides,area,ech,z,p}}
+
+/* ---------- Auteur et mentions légales ---------- */
+const AUTEUR='Mohamed BAHAJJI';
+const LEGAL={
+ credit:{fr:`Réalisé grâce aux efforts personnels de M. ${AUTEUR}`,ar:`أُنجز بمجهود شخصي للسيد ${AUTEUR}`},
+ badge:{fr:'Document indicatif · sans valeur officielle',ar:'وثيقة إرشادية · بدون صفة رسمية'},
+ titre:{fr:'Avertissement et limitation de responsabilité',ar:'تنبيه وحدود المسؤولية'},
+ texte:{fr:[
+  `Ce document est un travail personnel réalisé à titre privé par M. ${AUTEUR}. Il n'émane d'aucune administration publique et n'est affilié ni à l'ANCFCC (Conservation foncière, Cadastre), ni au Secrétariat Général du Gouvernement, ni à une agence urbaine ou une commune.`,
+  `Il a une valeur purement indicative et informative. Il ne constitue ni un acte officiel, ni un certificat de propriété, ni un plan foncier, ni une note de renseignements urbanistiques, ni un conseil juridique, et ne peut être produit comme preuve devant une administration ou une juridiction.`,
+  `Les informations proviennent des avis publiés au Bulletin Officiel (lecture automatique pouvant comporter des erreurs), des relevés saisis par l'utilisateur et, le cas échéant, d'une analyse générée par intelligence artificielle. Aucune garantie n'est donnée quant à leur exactitude, leur exhaustivité ou leur mise à jour.`,
+  `L'auteur décline toute responsabilité pour toute décision, transaction ou tout usage fondé sur ce document. Toute vérification doit être faite auprès de la Conservation foncière compétente et d'un ingénieur géomètre-topographe agréé.`,
+  `Les données personnelles reproduites sont celles déjà publiées au Bulletin Officiel. Leur réutilisation reste soumise à la loi n° 09-08 relative à la protection des personnes physiques à l'égard du traitement des données à caractère personnel.`],
+ ar:[
+  `هذه الوثيقة عمل شخصي أنجزه السيد ${AUTEUR} بصفة خاصة. وهي لا تصدر عن أي إدارة عمومية، ولا علاقة لها بالوكالة الوطنية للمحافظة العقارية والمسح العقاري والخرائطية، ولا بالأمانة العامة للحكومة، ولا بأي وكالة حضرية أو جماعة.`,
+  `قيمتها إرشادية وإخبارية فقط. فهي ليست وثيقة رسمية ولا شهادة ملكية ولا تصميما عقاريا ولا مذكرة معلومات تعميرية ولا استشارة قانونية، ولا يجوز الإدلاء بها كحجة أمام أي إدارة أو محكمة.`,
+  `المعلومات مستقاة من الإعلانات المنشورة بالجريدة الرسمية (قراءة آلية قد تتضمن أخطاء)، ومن القياسات التي أدخلها المستعمل، وعند الاقتضاء من تحليل منجز بواسطة الذكاء الاصطناعي. ولا يقدم أي ضمان بخصوص دقتها أو شموليتها أو تحيينها.`,
+  `يخلي المؤلف مسؤوليته عن أي قرار أو معاملة أو استعمال مبني على هذه الوثيقة. ويتعين التحقق من كل معلومة لدى المحافظة العقارية المختصة ومهندس مساح طبوغرافي معتمد.`,
+  `المعطيات الشخصية الواردة هنا هي تلك المنشورة سلفا بالجريدة الرسمية، ويبقى إعادة استعمالها خاضعا للقانون رقم 09.08 المتعلق بحماية الأشخاص الذاتيين تجاه معالجة المعطيات ذات الطابع الشخصي.`]}};
+const legalHtml=(L='fr')=>`<div class="legal" dir="${L==='ar'?'rtl':'ltr'}" lang="${L}"><b>${LEGAL.titre[L]}</b>${LEGAL.texte[L].map(x=>`<p>${x}</p>`).join('')}<p class="legal-c">© ${new Date().getFullYear()} ${AUTEUR} · ${LEGAL.credit[L]}</p></div>`;
 function showPlan(id){const f=evaluate(S.features.find(x=>x.id===id));if(!f||f.geom.type!=='Polygon'){toast('Le plan cadastral se fait sur une parcelle (polygone)');return}
   const {svg,V,sides,area,ech,z,p}=planParts(f);
   const today=new Date().toLocaleDateString('fr-FR');
   $('#note').innerHTML=`<div class="plan">
    <div class="pd">${svg}</div>
-   <div class="pc"><div class="ct"><div style="font-size:11px;letter-spacing:.02em">ROYAUME DU MAROC</div><h1>Plan cadastral</h1><span class="stamp">DOCUMENT INDICATIF</span></div>
+   <div class="pc"><div class="ct"><div class="credit">${LEGAL.credit.fr}</div><h1>Plan cadastral</h1><span class="badge">${LEGAL.badge.fr}</span></div>
     <table><tr><th>Titre foncier</th><td>${esc(p.num_tf)||'—'}</td></tr><tr><th>Réquisition</th><td>${esc(p.num_requisition)||'—'}</td></tr>
     <tr><th>Propriété dite</th><td>${esc(p.propriete_dite)||'—'}</td></tr><tr><th>Lieu-dit</th><td>${esc(p.lieu_dit)||'—'}</td></tr><tr><th>Commune</th><td>${esc(p.commune)||'—'}</td></tr>
     <tr><th>Superficie</th><td><b>${haACa(area)}</b><br><span style="font-size:11px">${Math.round(area).toLocaleString('fr-FR')} m²</span></td></tr>
@@ -353,7 +396,7 @@ function showPlan(id){const f=evaluate(S.features.find(x=>x.id===id));if(!f||f.g
     <h3>Longueurs des côtés</h3><table>${sides.map(s=>`<tr><td>B${s.a} – B${s.b}</td><td class="num">${s.d.toFixed(2)} m</td></tr>`).join('')}</table>
     ${['nord','est','sud','ouest'].some(r=>p['riverain_'+r])?`<h3>Riverains</h3><table>${['nord','est','sud','ouest'].filter(r=>p['riverain_'+r]).map(r=>`<tr><th>${r[0].toUpperCase()+r.slice(1)}</th><td>${esc(p['riverain_'+r])}</td></tr>`).join('')}</table>`:''}
    </div></div>
-   <p style="font-size:11px;color:#555;margin-top:10px">Plan établi à titre indicatif à partir des sommets saisis. Il ne remplace pas le plan foncier délivré par l'ANCFCC. Coordonnées ${esc(lambName(z))}, précision dépendant du mode de levé.</p>`;
+   <p style="font-size:11px;color:#555;margin-top:10px">Plan établi à titre indicatif à partir des sommets saisis. Il ne remplace pas le plan foncier délivré par l'ANCFCC. Coordonnées ${esc(lambName(z))}, précision dépendant du mode de levé.</p>${legalHtml('fr')}`;
   $('#noteModal').classList.add('open')}
 
 /* ================= Recherche par identifiant ================= */
@@ -364,7 +407,7 @@ function runSearch(){const q=$('#qId').value,res=findParcel(q),out=$('#qRes');
   out.innerHTML=(res.length?res.map(f=>`<div class="qr"><div><b>${esc(f.props.num_tf?'TF '+f.props.num_tf:'Réq. '+(f.props.num_requisition||'—'))}</b> ${esc(f.props.propriete_dite||'')}<div class="mut">${esc([f.props.lieu_dit,f.props.commune].filter(Boolean).join(', '))} · ${haACa(areaM2(f.geom))}</div></div>
      <div class="row"><button class="btn sm" data-qgo="${f.id}">Localiser</button><button class="btn sm pri" data-qplan="${f.id}">Plan cadastral</button></div></div>`).join(''):`<div class="qr"><div>Aucun terrain « ${esc(q)} » dans l'app.</div></div>`)
    +`<div class="qr"><div class="mut">Chercher l'avis dans le Bulletin Officiel</div><button class="btn sm" id="qBo">Ouvrir bo.ai.mmsp.gov.ma</button></div>`;
-  out.style.display='block';
+  out.style.display='block';out.style.top=($('#qForm').getBoundingClientRect().bottom+6)+'px';
   out.querySelectorAll('[data-qgo]').forEach(b=>b.onclick=()=>{const f=S.features.find(x=>x.id===b.dataset.qgo);map.fitBounds(L.geoJSON(f.geom).getBounds(),{maxZoom:19});out.style.display='none'});
   out.querySelectorAll('[data-qplan]').forEach(b=>b.onclick=()=>{out.style.display='none';showPlan(b.dataset.qplan)});
   $('#qBo').onclick=()=>boSearch(q.trim().split('/')[0])}
@@ -453,7 +496,7 @@ function download(name,text,type){try{const a=document.createElement('a');a.href
 function readFile(file,fn){if(!file)return;const r=new FileReader();r.onload=()=>{try{fn(r.result)}catch(e){toast('Fichier non reconnu')}};r.readAsText(file)}
 
 /* ================= API interne pour dossier.js ================= */
-window.TBO={get S(){return S},save,esc,uid,toast,areaM2,haACa,toLambert,lambZone,lambName,centroid,evaluate,MODELS,refById,refLabel,boSearch,map,drawFeatures,renderPane:()=>renderPane(),planParts,showPlan,zoneShares,startMode,openEN:()=>$('#enBtn').click(),inGeom,fmtArea};
+window.TBO={AUTEUR,LEGAL,legalHtml,get S(){return S},save,esc,uid,toast,areaM2,haACa,toLambert,lambZone,lambName,centroid,evaluate,MODELS,refById,refLabel,boSearch,map,drawFeatures,renderPane:()=>renderPane(),planParts,showPlan,zoneShares,startMode,openEN:()=>$('#enBtn').click(),inGeom,fmtArea};
 
 /* ================= Démarrage ================= */
 $('#qForm').addEventListener('submit',e=>{e.preventDefault();runSearch()});$('#qId').addEventListener('input',()=>{if(!$('#qId').value.trim())$('#qRes').style.display='none'});

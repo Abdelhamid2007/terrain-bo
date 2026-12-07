@@ -18,8 +18,19 @@ function parseSurf(txt){if(!txt)return null;const t=latin(txt).replace(/,/g,'.')
   const ha=g(/(\d+(?:\.\d+)?)\s*(?:ha\b|hectares?|هكتار(?:ات)?)/i),a=g(/(\d+(?:\.\d+)?)\s*(?:a\b|ares?\b|آر(?:ات)?|ار\b)/i),ca=g(/(\d+(?:\.\d+)?)\s*(?:ca\b|centiares?|سنتيار(?:ات)?|سنتيارا)/i),m2=g(/(\d+(?:\.\d+)?)\s*(?:m²|m2|mètres? carrés?|متر(?:ا)? مربع)/i);
   const v=ha*10000+a*100+ca+m2;return v>0?v:null}
 
+/* ---------- Correction des erreurs de scan (OCR) fréquentes dans les anciens BO ---------- */
+const OCR_FIX=[['غروبا','غربا'],['طاريء','طارئ'],['طاري','طارئ'],['مورخ','مؤرخ'],['مورخة','مؤرخة'],['ادنى','أدنى'],['الاملاك','الأملاك'],['الشريكة','الشركة'],['شريكة','شركة'],
+  ['خافية الاسم','خفية الاسم'],['راس مالها','رأس مالها'],['مركزها الاشتراكي','مركزها الاجتماعي'],['ميترا','مترا'],['فاطنون','قاطنون'],['المودية','المؤدية'],['بانه','بأنه'],['بانها','بأنها'],
+  ['وانه','وأنه'],['وانها','وأنها'],['ارادت','أرادت'],['ارادوا','أرادوا'],['اولاد','أولاد'],['احمد','أحمد'],['ابراهيم','إبراهيم'],['اسفي','آسفي'],['الى','إلى'],['المذكوره','المذكورة'],
+  ['هكتارات و','هكتارات و'],['ملاكة','مالكة'],['ملاكين','مالكين']];
+const AR='\u0600-\u06FF';
+function fixOCR(txt){let n=0;let t=String(txt||'');
+  for(const [a,b] of OCR_FIX){if(a===b)continue;const re=new RegExp('(?<!['+AR+'])'+a.replace(/\s+/g,'\\s+')+'(?!['+AR+'])','g');t=t.replace(re,()=>{n++;return b})}
+  t=t.replace(/(?<![\u0600-\u06FF])تمر\s+(\d)/g,(m,d)=>{n++;return 'رقم '+d});
+  return {t,n}}
+
 /* ---------- Lecture d'un avis du BO (français ou arabe) ---------- */
-function parseBO(raw){const t=latin(raw).replace(/\s+/g,' ').trim(),o={};
+function parseBO(raw){const t=fixOCR(latin(raw)).t.replace(/\s+/g,' ').trim(),o={};
   const m=(re,i=1)=>{const r=t.match(re);return r?r[i].trim().replace(/[\s,;:.]+$/,''):''};
   o.requisition=m(/r[ée]quisition\s*(?:d['’]immatriculation\s*)?(?:n[°ºo]\.?|num[ée]ro)\s*(\d+(?:\s*\/\s*\d+)?)/i)||m(/مطلب(?:\s+التحفيظ)?\s*(?:رقم|عدد)\s*(\d+(?:\s*\/\s*\d+)?)/);
   o.titre=m(/titre\s+foncier\s*(?:n[°ºo]\.?|num[ée]ro)?\s*(\d+(?:\s*\/\s*\d+)?)/i)||m(/الرسم\s+العقاري\s*(?:رقم|عدد)?\s*(\d+(?:\s*\/\s*\d+)?)/);
@@ -33,7 +44,7 @@ function parseBO(raw){const t=latin(raw).replace(/\s+/g,' ').trim(),o={};
   o.consistance=m(/consistant\s+en\s+([^,;.]+)/i)||m(/(?:عبارة عن|يتكون من|المشتمل على|المحتوي على)\s*([^،,؛;.]+?)(?=\s*(?:الكائن|الواقع|[،,؛;.]|$))/);
   const li=t.search(/المحدود|محدود|يحده|تحده|حدوده|limit[ée]e?s?\s*:|limit[ée]e?\s+(?:au|à)/i),tl=li>=0?t.slice(li):t;
   const ml=re=>{const r=tl.match(re);return r?r[1].trim().replace(/[\s,;:.]+$/,''):''};
-  const lim=(fr,ar)=>ml(new RegExp('(?:au|à l[\'’])\\s*'+fr+'\\s*[,:]?\\s*(?:par\\s+)?([^;]+?)(?=\\s*(?:;|(?<!\\b(?:M|Mme|Mlle|MM|r[ée]q|n°|St|Ste))\\.(?:\\s|$)|au\\s+(?:nord|sud)\\b|à l[\'’](?:est|ouest)\\b|$))','i'))||ml(new RegExp(ar+'\\s*:?\\s*([^؛;.]+?)(?=\\s*(?:؛|;|\\.|و?شمالا|و?جنوبا|و?قبلة|و?يمينا|و?شرقا|و?غربا|و?غروبا|و\\s*صرح|وصرح|كلهم|تاريخ النشر|$))'));
+  const lim=(fr,ar)=>ml(new RegExp('(?:au|à l[\'’])\\s*'+fr+'\\s*[,:]?\\s*(?:par\\s+)?([^;]+?)(?=\\s*(?:;|(?<!\\b(?:M|Mme|Mlle|MM|r[ée]q|n°|St|Ste))\\.(?:\\s|$)|au\\s+(?:nord|sud)\\b|à l[\'’](?:est|ouest)\\b|$))','i'))||ml(new RegExp(ar+'\\s*:?\\s*([^؛;.]+?)(?=\\s*(?:؛|;|\\.|و?شمالا|و?جنوبا|و?قبلة|و?يمينا|و?شرقا|و?غربا|و?غروبا|و\\s*صرح|وصرح|كلهم|المحافظ|تاريخ النشر|$))'));
   o.nord=lim('nord','شمالا');o.est=lim('est','شرقا');o.sud=lim('sud','(?:جنوبا|قبلة|يمينا)');o.ouest=lim('ouest','(?:غربا|غروبا)');
   ['nord','est','sud','ouest'].forEach(k=>{o[k]=o[k].replace(/\s+و$/,'').replace(/^ب(?=ال)/,'').trim()});
   o.depot=m(/d[ée]pos[ée]e?\s+le\s+(\d{1,2}(?:er)?[\s\/.-]+(?:\d{1,2}|[a-zéûô]+)[\s\/.-]+\d{2,4})/i)||m(/(?:بتاريخ|المودع في|للمحافظة في|للمحافظة بتاريخ)\s*(\d{1,2}\s*[\/\-. ]?\s*(?:\d{1,2}|[^\s\d]+)\s*[\/\-. ]?\s*(?:سنة\s+)?\d{2,4})/);
@@ -59,16 +70,34 @@ function extractAvis(text,num){const n=latin(num).split('/')[0].trim();if(!n)ret
   const k=marks.findIndex(m=>own.test(m.s));
   if(k>=0){const end=marks[k+1]?marks[k+1].i:text.length;return {seg:text.slice(marks[k].i,end).trim(),exact:true}}
   const i=text.search(own);if(i<0)return null;return {seg:text.slice(Math.max(0,i-600),i+1800).trim(),exact:false}}
+const REGIONS=[
+ ['tanger','Tanger-Tétouan-Al Hoceïma',['طنجة','تطوان','الحسيمة','العرائش','القصر الكبير','شفشاون','وزان','tanger','tétouan','tetouan','larache','hoceima','chefchaouen']],
+ ['oriental','Oriental',['وجدة','الناظور','بركان','تاوريرت','جرادة','فجيج','الدريوش','oujda','nador','berkane','taourirt','figuig']],
+ ['fes','Fès-Meknès',['فاس','مكناس','تازة','صفرو','افران','الحاجب','بولمان','تاونات','مولاي يعقوب','fès','fes','meknès','meknes','taza','sefrou','ifrane']],
+ ['rabat','Rabat-Salé-Kénitra',['الرباط','سلا','القنيطرة','تمارة','الخميسات','سيدي قاسم','سيدي سليمان','بور ليوطي','زعير','rabat','salé','sale','kénitra','kenitra','témara','temara','khémisset','khemisset','port-lyautey']],
+ ['benimellal','Béni Mellal-Khénifra',['بني ملال','خنيفرة','خريبكة','الفقيه بن صالح','ازيلال','قصبة تادلة','تادلة','beni mellal','béni mellal','khénifra','khenifra','khouribga','azilal','tadla']],
+ ['casablanca','Casablanca-Settat',['الدار البيضاء','المحمدية','فضالة','سطات','الجديدة','برشيد','بنسليمان','الشاوية','مديونة','زناتة','سيدي بنور','مازكان','casablanca','mohammedia','fédala','fedala','settat','el jadida','mazagan','berrechid','benslimane','chaouia']],
+ ['marrakech','Marrakech-Safi',['مراكش','اسفي','الصويرة','قلعة السراغنة','الرحامنة','شيشاوة','الحوز','اليوسفية','موكادور','marrakech','safi','essaouira','mogador','kelaa','chichaoua']],
+ ['draa','Drâa-Tafilalet',['الرشيدية','ورزازات','زاكورة','تنغير','ميدلت','قصر السوق','تافيلالت','errachidia','ouarzazate','zagora','tinghir','midelt','ksar es souk','tafilalet']],
+ ['souss','Souss-Massa',['اكادير','تارودانت','تزنيت','انزكان','اشتوكة','طاطا','agadir','taroudant','tiznit','inezgane','tata']],
+ ['guelmim','Guelmim-Oued Noun',['كلميم','طانطان','سيدي افني','اسا','guelmim','tan-tan','tan tan','sidi ifni']],
+ ['laayoune','Laâyoune-Sakia El Hamra',['العيون','السمارة','بوجدور','طرفاية','laâyoune','laayoune','smara','boujdour','tarfaya']],
+ ['dakhla','Dakhla-Oued Ed-Dahab',['الداخلة','اوسرد','وادي الذهب','dakhla','aousserd']]];
+const normAr=x=>String(x||'').toLowerCase().replace(/[أإآ]/g,'ا').replace(/ة/g,'ه').replace(/ى/g,'ي');
+const regionOf=txt=>{const t=normAr(txt);return REGIONS.filter(([,,ks])=>ks.some(k=>t.includes(normAr(k)))).map(r=>r[0])};
+window.TBO_REGIONS=REGIONS;
 async function boFetch(num){const n=latin(num).split('/')[0].trim();
   const r=await fetch(boApi()+'/api/search',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({usecase:'bulletinOfficiel',keywords:[n],filters:{},mandatories:[],limit:30,offset:0})});
   if(!r.ok)throw new Error('Le BO a répondu '+r.status);const j=await r.json();
   return (j.results||[]).map(x=>{const e=extractAvis(String(x.text||''),num);if(!e)return null;const md=x.metadata||{};
     const cons=(e.seg.match(/المحافظ(?:ة)?\s+على\s+الاملاك\s+العقارية\s+ب([^\s:،,]+(?:\s+[^\s:،,]+)?)/)||String(x.text).match(/المحافظ(?:ة)?\s+على\s+الاملاك\s+العقارية\s+ب([^\s:،,]+(?:\s+[^\s:،,]+)?)/)||[])[1]||'';
-    return {id:String(x.id),date:String(md.date||''),source:String(md.source||''),page:md.page_number,seg:e.seg,exact:e.exact,cons,suffixOk:!/\//.test(num)||e.seg.includes(latin(num).replace(/\s/g,''))}}).filter(Boolean)
+    const tx=String(x.text||''),si=tx.indexOf(e.seg),ctx=si>=0?tx.slice(si,si+e.seg.length+300):e.seg;
+    const regs=cons?regionOf(cons):[];const regions=regs.length?regs:regionOf(ctx);
+    return {id:String(x.id),date:String(md.date||''),source:String(md.source||''),page:md.page_number,seg:e.seg,exact:e.exact,cons,regions,suffixOk:!/\//.test(num)||e.seg.includes(latin(num).replace(/\s/g,''))}}).filter(Boolean)
     .sort((a,b)=>(b.exact-a.exact)||(b.suffixOk-a.suffixOk))}
 async function boPdf(id,page){const r=await fetch(boApi()+'/api/usecases/bulletinOfficiel/documents/'+encodeURIComponent(id)+'/pdf');const j=await r.json();
   if(!j.available||!j.url)throw new Error('PDF indisponible');return (j.url.startsWith('http')?'':BO_HOST)+j.url+(page!=null?'#page='+(Number(page)+1):'')}
-function useAvis(c){D.boTexte=c.seg+`\nتاريخ النشر ${c.date}\nالمصدر (ملف PDF) ${c.source}\nصفحة ${c.page??''}`;D.boId=c.id;D.boPage=c.page;
+function useAvis(c){D.ocr=null;D.boTexte=c.seg+`\nتاريخ النشر ${c.date}\nالمصدر (ملف PDF) ${c.source}\nصفحة ${c.page??''}`;D.boId=c.id;D.boPage=c.page;
   D.bo=Object.fromEntries(Object.entries(parseBO(D.boTexte)).filter(([k,v])=>v!==''&&v!==null));if(!D.bo.requisition&&D.type==='R')D.bo.requisition=D.numero;if(c.cons)D.bo.conservation=c.cons;persist()}
 
 /* ---------- Import QField : GeoPackage (.gpkg) ---------- */
@@ -134,30 +163,40 @@ function findById(num){return S().features.filter(f=>f.geom.type==='Polygon'&&(s
 
 /* ---------- Fenêtre « Dossier complet » ---------- */
 let D=null;
-function openDossier(num){num=latin(num||'').trim();const key=normId(num);
-  D=S().dossiers[key]||{numero:num,type:/\//.test(num)?'R':'TF',bo:{},boTexte:'',featureId:null};D.numero=D.numero||num;
+function openDossier(num,region,avis){num=latin(num||'').trim();const key=normId(num);
+  D=S().dossiers[key]||{numero:num,type:/\//.test(num)?'R':'TF',bo:{},boTexte:'',featureId:null};D.numero=D.numero||num;if(region!==undefined&&region!==null){if(region!==D.region){D.region=region;D._autoTried=false}}D._showAll=false;
   if(!D.featureId||!S().features.some(f=>f.id===D.featureId)){const m=findById(num);D.featureId=m[0]?.id||null}
+  if(avis){D.type=avis.type||D.type;D._autoTried=true;useAvis(avis)}
   render()}
 window.openDossier=openDossier;
+window.TBO_parseSurf=parseSurf;
 function persist(){S().dossiers[normId(D.numero)]=D;T.save()}
 async function autoImport(){const box=$('#dCands');if(!box)return;box.innerHTML='<p class="mut">Recherche dans le Bulletin Officiel…</p>';
   let list;try{list=await boFetch(D.numero)}catch(e){box.innerHTML=`<div class="card">Le BO n'a pas pu être interrogé (${esc(e.message)}).${S().boProxy?' Vérifiez l\'adresse du relais.':' Le site du BO n\'accepte pas les appels directs d\'une autre application : il faut un relais (voir l\'onglet Bulletin Officiel du menu).'} Vous pouvez aussi coller le texte à la main ci-dessous.</div>`;return}
   if(!list.length){box.innerHTML='<div class="card">Aucun avis trouvé pour ce numéro dans le BO.</div>';return}
+  const reg=D.region||'',all=list.length,regName=(REGIONS.find(r=>r[0]===reg)||[])[1]||'';
+  if(reg&&!D._showAll){const f=list.filter(c=>c.regions.includes(reg));if(f.length)list=f;else{box.innerHTML=`<div class="card">Aucun avis de la région ${esc(regName)} pour ce numéro (${all} dans tout le Maroc). <button class="btn sm" id="dAll">Voir tous les avis</button></div>`;$('#dAll').onclick=()=>{D._showAll=true;autoImport()};return}}
   if(list.length===1&&list[0].exact){useAvis(list[0]);render();T.toast('Avis importé depuis le BO '+list[0].source);return}
-  box.innerHTML=`<p class="mut">${list.length} avis trouvés : le même numéro existe dans plusieurs conservations et années. Choisissez le bon (ville, date).</p>`+list.map((c,i)=>`<div class="card"><div class="row"><b dir="ltr">${esc(c.source)}</b><span class="mut">${esc(c.date)} · page ${esc(c.page)}</span>${c.cons?`<span class="tag neu" dir="rtl">${esc(c.cons)}</span>`:''}${c.exact?'':'<span class="tag warn">mention</span>'}</div>
+  box.innerHTML=`<p class="mut">${list.length} avis trouvé(s)${reg&&!D._showAll?` dans la région ${esc(regName)} (${all} dans tout le Maroc)`:''}. Choisissez le bon (ville, date).${reg&&!D._showAll&&list.length<all?' <button class="btn sm" id="dAll">Voir tous</button>':''}</p>`+list.map((c,i)=>`<div class="card"><div class="row"><b dir="ltr">${esc(c.source)}</b><span class="mut">${esc(c.date)} · page ${esc(c.page)}</span>${c.cons?`<span class="tag neu" dir="rtl">${esc(c.cons)}</span>`:''}${c.exact?'':'<span class="tag warn">mention</span>'}</div>
     <div dir="rtl" style="font-size:14px;margin:6px 0">${esc(c.seg.slice(0,260))}…</div><button class="btn sm pri" data-use="${i}">Utiliser cet avis</button></div>`).join('');
+  if($('#dAll'))$('#dAll').onclick=()=>{D._showAll=true;autoImport()};
   box.querySelectorAll('[data-use]').forEach(b=>b.onclick=()=>{useAvis(list[+b.dataset.use]);render();T.toast('Avis importé : vérifiez les informations lues')})}
 function render(){const fs=$('#formSheet'),f=S().features.find(x=>x.id===D.featureId),matches=findById(D.numero);
   const area=f?T.areaM2(f.geom):null,bo=D.bo||{},boA=bo.superficie_m2;
   fs.innerHTML=`<h2>Dossier ${D.type==='TF'?'TF':'réquisition'} ${esc(D.numero)}</h2>
   <div class="row"><label style="margin:0">Type</label><select id="dType" style="width:auto"><option value="R" ${D.type==='R'?'selected':''}>Réquisition</option><option value="TF" ${D.type==='TF'?'selected':''}>Titre foncier</option></select></div>
   <h3>1. Bulletin Officiel</h3>
-  <div class="row"><button class="btn pri" id="dAuto">${D.boTexte?'Chercher un autre avis':'Importer l\'avis depuis le BO'}</button>${D.boId?'<button class="btn" id="dPdf">PDF du BO</button>':''}</div>
+  <label for="dReg">Région</label><select id="dReg"><option value="">Toutes les régions</option>${REGIONS.map(r=>`<option value="${r[0]}" ${D.region===r[0]?'selected':''}>${esc(r[1])}</option>`).join('')}</select>
+  <div class="row" style="margin-top:8px"><button class="btn pri" id="dAuto">${D.boTexte?'Chercher un autre avis':'Importer l\'avis depuis le BO'}</button>${D.boId?'<button class="btn" id="dPdf">PDF du BO</button>':''}</div>
   <div id="dCands"></div>
   <details${D.boTexte?'':' '}><summary class="mut" style="cursor:pointer;padding:6px 0">Texte de l'avis${D.boTexte?' (importé)':' : coller à la main'}</summary>
   <textarea id="dTxt" style="min-height:110px" aria-label="Texte de l'avis">${esc(D.boTexte)}</textarea>
   <div class="row" style="margin-top:6px"><button class="btn" id="dParse">Lire l'avis</button><button class="btn sm" id="dBo">Ouvrir le site du BO</button></div></details>
   ${bo.propriete||bo.requerant||bo.superficie_txt?`<div class="card"><b>${esc(bo.propriete||'—')}</b><div class="mut">${esc([bo.requerant,bo.situation,bo.superficie_txt].filter(Boolean).join(' · '))}${bo.bo_numero?' · BO '+esc(bo.bo_numero):''}</div></div>`:''}
+  ${D.boTexte?`<p class="mut">${fixOCR(D.boTexte).n} erreur(s) de scan corrigée(s) automatiquement.${D.ocr?` Claude a corrigé ${D.ocr.corrections.length} passage(s).`:''}</p>`:''}
+  ${D.ocr?`<details><summary class="mut" style="cursor:pointer;padding:6px 0">Voir le texte corrigé par Claude et les corrections</summary><div class="card" dir="rtl" style="white-space:pre-wrap;font-size:14px">${esc(D.ocr.texte_corrige)}</div>
+    <table>${D.ocr.corrections.map(c=>`<tr><td dir="auto" style="color:var(--bad)">${esc(c.avant)}</td><td>→</td><td dir="auto" style="color:var(--ok)">${esc(c.apres)}</td></tr>`).join('')}</table></details>`:''}
+  <div id="dOcrIA"></div>
   <details><summary class="mut" style="cursor:pointer;padding:6px 0">Voir et corriger les informations lues</summary>
   <div id="dFields">${BO_FIELDS.map(([k,l])=>`<label for="bo_${k}">${esc(l)}</label><input id="bo_${k}" data-bo="${k}" value="${esc(bo[k]||'')}">`).join('')}</div></details>
   <h3>2. Terrain (QField)</h3>
@@ -177,10 +216,11 @@ function render(){const fs=$('#formSheet'),f=S().features.find(x=>x.id===D.featu
   $('#formModal').classList.add('open');
   $('#dType').onchange=e=>{D.type=e.target.value;persist();render()};
   $('#dBo').onclick=()=>T.boSearch(D.numero.split('/')[0].trim());
-  $('#dAuto').onclick=()=>autoImport();
+  $('#dAuto').onclick=()=>{D._showAll=false;autoImport()};
+  $('#dReg').onchange=e=>{D.region=e.target.value;D._showAll=false;persist();autoImport()};
   if($('#dPdf'))$('#dPdf').onclick=async()=>{const w=window.open('about:blank','_blank');try{const u=await boPdf(D.boId,D.boPage);if(w)w.location=u;else location.href=u}catch(e){if(w)w.close();T.toast('PDF du BO indisponible : '+e.message,6000)}};
   $('#dTxt').onchange=e=>{D.boTexte=e.target.value;persist()};
-  $('#dParse').onclick=()=>{D.boTexte=$('#dTxt').value;const o=parseBO(D.boTexte);const n=Object.values(o).filter(v=>v&&typeof v==='string').length;D.bo=Object.fromEntries(Object.entries(o).filter(([k,v])=>v!==''&&v!==null));
+  $('#dParse').onclick=()=>{D.boTexte=$('#dTxt').value;D.ocr=null;const o=parseBO(D.boTexte);const n=Object.values(o).filter(v=>v&&typeof v==='string').length;D.bo=Object.fromEntries(Object.entries(o).filter(([k,v])=>v!==''&&v!==null));
     if(D.bo.titre&&!D.numero)D.numero=D.bo.titre;persist();render();T.toast(n>2?n+' informations lues dans l\'avis : vérifiez-les':'Peu d\'informations reconnues : complétez les champs à la main')};
   $('#dFields').querySelectorAll('[data-bo]').forEach(i=>i.onchange=()=>{D.bo[i.dataset.bo]=i.value;if(i.dataset.bo==='superficie_txt')D.bo.superficie_m2=parseSurf(i.value);persist()});
   if($('#dGo'))$('#dGo').onclick=()=>{T.map.fitBounds(L.geoJSON(f.geom).getBounds(),{maxZoom:19});$('#formModal').classList.remove('open')};
@@ -192,6 +232,7 @@ function render(){const fs=$('#formSheet'),f=S().features.find(x=>x.id===D.featu
   fs.querySelectorAll('[data-pdf]').forEach(b=>b.onclick=()=>{persist();$('#formModal').classList.remove('open');buildPdf(b.dataset.pdf)});
   $('#dClose').onclick=()=>{persist();$('#formModal').classList.remove('open')};
   if(window.renderIA)window.renderIA(D,persist);
+  if(window.renderOCR&&D.boTexte)window.renderOCR(D,()=>{persist();render()});
   if(!D.boTexte&&!D._autoTried){D._autoTried=true;autoImport()}
   fs.querySelectorAll('[data-get]').forEach(b=>b.onclick=()=>{persist();PENDING=D.numero;$('#formModal').classList.remove('open');if(innerWidth<1000)document.body.classList.remove('side'),$('#side').classList.remove('open');
     const how=b.dataset.get;
@@ -211,7 +252,7 @@ window.TBO_saved=f=>{if(!PENDING)return;const key=normId(PENDING);PENDING=null;i
 
 /* ---------- Textes FR / AR ---------- */
 const TX={
- fr:{dir:'ltr',royaume:'ROYAUME DU MAROC',titre:'Dossier foncier',tf:'Titre foncier',req:'Réquisition d\'immatriculation',etabli:'Établi le',ind:'DOCUMENT INDICATIF',
+ fr:{dir:'ltr',titre:'Dossier foncier',tf:'Titre foncier',req:'Réquisition d\'immatriculation',etabli:'Établi le',ind:'DOCUMENT INDICATIF',
   s1:'Identification de la propriété',s2:'Avis publié au Bulletin Officiel',s3:'Données du levé de terrain (QField)',s4:'Comparaison BO / terrain',s5:'Plan cadastral',s6:'Situation urbanistique',s7:'Points de vigilance',s8:'Pièces du dossier',s9:'Photos',
   propriete:'Propriété dite',requerant:'Requérant / propriétaire',situation:'Situation',commune:'Commune',consistance:'Consistance',supBO:'Superficie déclarée (BO)',supLeve:'Superficie levée',ecart:'Écart',
   nord:'Nord',est:'Est',sud:'Sud',ouest:'Ouest',limites:'Limites (riverains)',depot:'Date de dépôt',origine:'Origine de propriété',charges:'Charges et droits réels',bo:'Bulletin Officiel n°',boDate:'Date du BO',page:'Page',type:'Type d\'avis',
@@ -222,7 +263,7 @@ const TX={
   dispo:'Disponible',manq:'À fournir',
   avert:'Document établi à titre indicatif à partir des relevés de terrain et des avis publiés au Bulletin Officiel. Il ne remplace pas les documents officiels délivrés par l\'ANCFCC (Conservation foncière, Cadastre) ni la note de renseignements de l\'agence urbaine.',
   lamN:'Lambert Nord Maroc',lamS:'Lambert Sud Maroc'},
- ar:{dir:'rtl',royaume:'المملكة المغربية',titre:'الملف العقاري',tf:'الرسم العقاري',req:'مطلب التحفيظ',etabli:'حرر بتاريخ',ind:'وثيقة إرشادية',
+ ar:{dir:'rtl',titre:'الملف العقاري',tf:'الرسم العقاري',req:'مطلب التحفيظ',etabli:'حرر بتاريخ',ind:'وثيقة إرشادية',
   s1:'تعريف العقار',s2:'الإعلان المنشور بالجريدة الرسمية',s3:'معطيات الرفع الميداني (QField)',s4:'مقارنة الجريدة الرسمية / الميدان',s5:'التصميم العقاري',s6:'الوضعية التعميرية',s7:'نقاط الانتباه',s8:'وثائق الملف',s9:'صور',
   propriete:'الملك المسمى',requerant:'طالب التحفيظ / المالك',situation:'الموقع',commune:'الجماعة',consistance:'محتوى العقار',supBO:'المساحة المصرح بها (الجريدة الرسمية)',supLeve:'المساحة المقاسة',ecart:'الفرق',
   nord:'شمالا',est:'شرقا',sud:'جنوبا',ouest:'غربا',limites:'الحدود (المجاورون)',depot:'تاريخ الإيداع',origine:'أصل التملك',charges:'التحملات والحقوق العينية',bo:'الجريدة الرسمية عدد',boDate:'تاريخ الجريدة الرسمية',page:'الصفحة',type:'نوع الإعلان',
@@ -250,10 +291,10 @@ function section(L,f,bo,area){const t=TX[L],ar=L==='ar',p=f?f.props:{},today=new
   const have={0:!!p.num_tf,1:!!f,2:!!D.boTexte,3:/bornage/i.test(bo.type||''),4:false,5:false,6:!!p.photo};
   const attrs=f&&f.props._attrs?Object.entries(f.props._attrs).filter(([k,v])=>v!==null&&v!==''):[];
   return `<section class="dp" dir="${t.dir}" lang="${L}">
-   <div class="dp-head"><div><div class="dp-k">${t.royaume}</div><h1>${t.titre}</h1><div class="dp-num">${D.type==='TF'?t.tf:t.req} <b dir="ltr">${esc(D.numero)}</b></div></div><div class="dp-side"><span class="stamp">${t.ind}</span><div>${t.etabli} <span dir="ltr">${today}</span></div></div></div>
+   <div class="dp-head"><div><div class="dp-k">${T.LEGAL.credit[L]}</div><h1>${t.titre}</h1><div class="dp-num">${D.type==='TF'?t.tf:t.req} <b dir="ltr">${esc(D.numero)}</b></div></div><div class="dp-side"><span class="badge">${T.LEGAL.badge[L]}</span><div>${t.etabli} <span dir="ltr">${today}</span></div></div></div>
    <h3>1. ${t.s1}</h3><table class="dp-t">${rows([[t.propriete,v(bo.propriete||p.propriete_dite)],[t.requerant,v(bo.requerant||p.proprietaire)],[t.situation,v(bo.situation||[p.lieu_dit,p.commune].filter(Boolean).join(', '))],[t.consistance,v(bo.consistance||p.occupation)],[t.tf,`<span dir="ltr">${v(bo.titre||p.num_tf)}</span>`],[t.req,`<span dir="ltr">${v(bo.requisition||p.num_requisition)}</span>`]])}</table>
    <h3>2. ${t.s2}</h3>${D.boTexte||Object.keys(bo).length?`<table class="dp-t">${rows([[t.type,v(ar?TYPE_AR[bo.type]||bo.type:bo.type)],[t.bo,`<span dir="ltr">${v(bo.bo_numero)}</span>`],[t.boDate,`<span dir="ltr">${v(bo.bo_date)}</span>`],[t.page,`<span dir="ltr">${v(bo.bo_page)}</span>`],[t.depot,v(bo.depot)],[t.supBO,`<span dir="ltr">${v(bo.superficie_txt)}</span>`],[t.limites,['nord','est','sud','ouest'].map(k=>`<div><b>${t[k]} :</b> ${v(bo[k])}</div>`).join('')],[t.origine,v(bo.origine)],[t.charges,v(bo.charges)]])}</table>
-     ${D.boTexte?`<div class="dp-quote" dir="auto">${esc(D.boTexte)}</div>`:''}`:`<p>${t.boNon}</p>`}
+     ${D.boTexte?`<div class="dp-quote" dir="auto">${esc(D.ocr?D.ocr.texte_corrige:D.boTexte)}</div>${D.ocr?`<p class="dp-av">${ar?'نص الإعلان بعد تصحيح أخطاء المسح الضوئي (النص الأصلي متاح في ملف PDF للجريدة الرسمية).':'Texte de l\'avis après correction des erreurs de scan (texte original disponible dans le PDF du BO).'}</p>`:''}`:''}`:`<p>${t.boNon}</p>`}
    <h3>3. ${t.s3}</h3>${f?`<table class="dp-t">${attrs.length?`<tr><th>${t.attr}</th><th>${t.val}</th></tr>`+attrs.map(([k,val])=>`<tr><td dir="ltr">${esc(k)}</td><td dir="auto">${esc(val)}</td></tr>`).join(''):rows(Object.entries(p).filter(([k,val])=>val&&k[0]!=='_'&&k!=='photo').map(([k,val])=>[esc(k),esc(val)]))}</table>`:`<p>${t.qfNon}</p>`}
    <h3>4. ${t.s4}</h3><table class="dp-t">${rows([[t.supBO,`<span dir="ltr">${boA?T.haACa(boA)+' ('+Math.round(boA).toLocaleString('fr-FR')+' m²)':t.nonRens}</span>`],[t.supLeve,`<span dir="ltr">${area?T.haACa(area)+' ('+Math.round(area).toLocaleString('fr-FR')+' m²)':t.nonRens}</span>`],[t.ecart,ec?`<span dir="ltr" class="dp-${ecCls}">${ec}</span> · ${t[ecCls]}`:t.nonRens]])}
      ${['nord','est','sud','ouest'].map(k=>`<tr><th>${t.limites} – ${t[k]}</th><td>BO : ${v(bo[k])}<br>${ar?'الميدان':'Terrain'} : ${v(p['riverain_'+k])}</td></tr>`).join('')}</table>
@@ -263,7 +304,7 @@ function section(L,f,bo,area){const t=TX[L],ar=L==='ar',p=f?f.props:{},today=new
    <h3>8. ${t.s8}</h3><table class="dp-t">${t.pieces.map((x,i)=>`<tr><td>${x}</td><td>${have[i]?'☑ '+t.dispo:'☐ '+t.manq}</td></tr>`).join('')}</table>
    ${p.photo?`<h3>9. ${t.s9}</h3><img src="${esc(p.photo)}" alt="" style="max-width:100%;max-height:320px">`:''}
    ${window.iaSection?window.iaSection(L,D):''}
-   <p class="dp-av">${t.avert}</p></section>`}
+   <p class="dp-av">${t.avert}</p>${T.legalHtml(L)}</section>`}
 function buildPdf(lang){const f0=S().features.find(x=>x.id===D.featureId),f=f0?T.evaluate(f0):null,area=f&&f.geom.type==='Polygon'?T.areaM2(f.geom):null,bo=D.bo||{};
   const parts=lang==='both'?['fr','ar']:[lang];
   $('#note').innerHTML=parts.map(L=>section(L,f,bo,area)).join('');
@@ -293,8 +334,43 @@ $('#demoBtn').onclick=()=>{const num='16360';$('#qId').value=num;$('#qRes').styl
   D=d;buildPdf('both');
   T.toast('Essai réel : avis du BO 1171 (réquisition 16360) + bornes d\'exemple. « Imprimer / PDF » pour enregistrer.',8000)};
 
+$('#qReg').innerHTML='<option value="">Toutes les régions</option>'+REGIONS.map(r=>`<option value="${r[0]}">${esc(r[1])}</option>`).join('');
+try{$('#qReg').value=S().lastRegion||''}catch(e){}
+$('#qReg').onchange=e=>{S().lastRegion=e.target.value;T.save()};
+/* ---------- Recherche par nom ou mot-clé dans le BO ---------- */
+const isText=q=>/[A-Za-z\u0600-\u06FF]{2,}/.test(q)&&!/^\s*(?:tf|r[ée]q\w*\.?|titre|n[°º])?\s*\d+(?:\s*\/\s*\d+)?\s*$/i.test(q);
+async function boSearchText(q){
+  const words=q.trim().split(/\s+/).filter(w=>w.length>1);
+  const r=await fetch(boApi()+'/api/search',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({usecase:'bulletinOfficiel',keywords:[q.trim()],filters:{},mandatories:[],limit:30,offset:0})});
+  if(!r.ok)throw new Error('Le BO a répondu '+r.status);const j=await r.json();
+  const head=/(?:مطلب(?:\s+التحفيظ)?\s*(?:عدد|رقم)|الرسم\s+العقاري\s*(?:عدد|رقم)|r[ée]quisition\s*(?:n[°ºo]\.?)?|titre\s+foncier\s*(?:n[°ºo]\.?)?)\s*(\d+(?:\s*\/\s*\d+)?)/gi;
+  const nw=words.map(normAr),out=[],seen=new Set();
+  for(const x of (j.results||[])){const tx=String(x.text||''),nt=normAr(tx),md=x.metadata||{};
+    const marks=[...tx.matchAll(head)].map(m=>({i:m.index,s:m[0],num:m[1].replace(/\s/g,''),tf:/الرسم|titre/i.test(m[0])}));
+    marks.forEach((m,k)=>{const end=marks[k+1]?marks[k+1].i:tx.length,seg=tx.slice(m.i,end),ns=normAr(seg);
+      if(!nw.every(w=>ns.includes(w)))return;const key=m.num+'|'+x.id;if(seen.has(key))return;seen.add(key);
+      const hit=ns.indexOf(nw[0]),cons=(seg.match(/المحافظ(?:ة)?\s+على\s+الاملاك\s+العقارية\s+ب([^\s:،,]+(?:\s+[^\s:،,]+)?)/)||[])[1]||'';
+      const regs=cons?regionOf(cons):[];const b=parseBO(seg);
+      out.push({num:m.num,type:m.tf?'TF':'R',id:String(x.id),date:String(md.date||''),source:String(md.source||''),page:md.page_number,seg:seg.trim(),exact:true,cons,
+        regions:regs.length?regs:regionOf(seg),propriete:b.propriete||'',requerant:b.requerant||'',extrait:seg.slice(Math.max(0,hit-80),hit+160).replace(/\s+/g,' ')})})}
+  return out}
+const hl=(s,q)=>{let h=esc(s);q.trim().split(/\s+/).filter(w=>w.length>1).forEach(w=>{h=h.replace(new RegExp(reEsc(esc(w)),'gi'),m=>`<mark>${m}</mark>`)});return h};
+async function showTextResults(q,reg,box,all=false){box.innerHTML=`<div><b>Recherche « ${esc(q)} » dans le Bulletin Officiel…</b></div>`;
+  let list;try{list=await boSearchText(q)}catch(e){box.innerHTML=`<div>Le BO n'a pas pu être interrogé (${esc(e.message)}).</div>`;return}
+  const n=list.length,regName=(REGIONS.find(r=>r[0]===reg)||[])[1]||'';
+  if(reg&&!all)list=list.filter(c=>c.regions.includes(reg));
+  if(!n){box.innerHTML=`<div>Aucun avis du BO ne contient « ${esc(q)} ». Essayez l'orthographe exacte du BO (souvent en arabe), ou un seul mot.</div>`;return}
+  if(!list.length){box.innerHTML=`<div>Aucun avis de la région ${esc(regName)} ne contient « ${esc(q)} » (${n} dans tout le Maroc). <button class="btn sm" data-all>Voir tout</button></div>`;box.querySelector('[data-all]').onclick=()=>showTextResults(q,reg,box,true);return}
+  box.style.display='block';box.innerHTML=`<div class="mut" style="width:100%">${list.length} avis du BO contiennent « ${esc(q)} »${reg&&!all?' dans la région '+esc(regName):''}. Choisissez le bon :</div>`+list.map((c,i)=>`<div class="card" style="width:100%;margin:4px 0">
+    <div class="row" style="justify-content:space-between"><b dir="ltr">${c.type==='TF'?'TF':'Réq.'} ${esc(c.num)}</b><span class="mut">${esc(c.date)} · ${esc(c.source)}${c.cons?' · '+esc(c.cons):''}</span></div>
+    ${c.propriete||c.requerant?`<div dir="auto">${esc([c.propriete,c.requerant].filter(Boolean).join(' · '))}</div>`:''}
+    <div dir="auto" class="mut" style="font-size:13px;margin:4px 0">…${hl(c.extrait,q)}…</div>
+    <button class="btn sm pri" data-open="${i}">Ouvrir le dossier ${esc(c.num)}</button></div>`).join('');
+  box.querySelectorAll('[data-open]').forEach(b=>b.onclick=()=>{const c=list[+b.dataset.open];$('#qRes').style.display='none';
+    $('#qId').value=c.num;openDossier(c.num,reg,c);T.toast('Avis importé : vérifiez les informations lues')})}
 const form=$('#qForm');
 form.addEventListener('submit',()=>{setTimeout(()=>{const out=$('#qRes'),q=$('#qId').value.trim();if(!q)return;
+  if(isText(q)){const box=document.createElement('div');box.className='qr';box.style.display='block';out.prepend(box);showTextResults(q,$('#qReg').value,box);return}
   const box=document.createElement('div');box.className='qr';box.innerHTML=`<div><b>Dossier complet</b><div class="mut">BO + QField + PDF français / arabe</div></div><button class="btn sm pri">Ouvrir le dossier</button>`;
-  box.querySelector('button').onclick=()=>{out.style.display='none';openDossier(q)};out.prepend(box)},0)});
+  box.querySelector('button').onclick=()=>{out.style.display='none';openDossier(q,$('#qReg').value)};out.prepend(box)},0)});
 }

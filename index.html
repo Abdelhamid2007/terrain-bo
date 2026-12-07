@@ -66,10 +66,11 @@ td,th{border-bottom:1px solid var(--line);padding:6px 4px;text-align:left;vertic
 .num{text-align:right;white-space:nowrap}
 #note{background:#fff;color:#111;padding:28px;font-size:14px}
 #note h1{font-size:22px;margin:0 0 2px}
-#note .stamp{border:2px solid #8c1c13;color:#8c1c13;display:inline-block;padding:2px 10px;font-weight:700;font-size:12px;transform:rotate(-2deg)}
+.badge{border:1px solid #777;color:#444;display:inline-block;padding:2px 8px;font-size:11px;border-radius:3px;background:#f6f6f6}.credit{font-size:11.5px;font-style:italic;color:#333}
+.legal{font-size:9.5px;line-height:1.45;color:#444;border:1px solid #bbb;border-radius:4px;padding:8px 10px;margin-top:12px;break-inside:avoid;page-break-inside:avoid}.legal b{font-size:10.5px;color:#222}.legal p{margin:4px 0}.legal .legal-c{margin-top:6px;font-weight:600;color:#222}
 #note h3{font-size:15px;border-bottom:2px solid #111;padding-bottom:3px;margin:18px 0 6px}
 #note td,#note th{border-color:#ccc}
-.qbox{position:fixed;top:62px;left:58px;right:12px;max-width:520px;display:flex;gap:6px;z-index:1050}
+.qbox{position:fixed;top:62px;left:58px;right:12px;max-width:640px;display:flex;flex-wrap:wrap;gap:6px;z-index:1050}.qbox input{flex:1 1 170px}.qbox select{flex:1 1 150px;width:auto;box-shadow:0 2px 8px rgba(0,0,0,.2)}
 .qbox .btn{padding:0 10px}.qbox input{box-shadow:0 2px 8px rgba(0,0,0,.2)}.qbox .btn{box-shadow:0 2px 8px rgba(0,0,0,.2)}
 .qres{position:fixed;top:112px;left:58px;right:12px;max-width:520px;max-height:60vh;overflow-y:auto;background:var(--bg);border:1px solid var(--line);border-radius:10px;z-index:1050;display:none;box-shadow:0 6px 20px rgba(0,0,0,.2)}
 .qr{padding:10px 12px;border-bottom:1px solid var(--line);display:flex;gap:8px;justify-content:space-between;align-items:center;flex-wrap:wrap}
@@ -81,7 +82,7 @@ td,th{border-bottom:1px solid var(--line);padding:6px 4px;text-align:left;vertic
 @page{size:A4 portrait;margin:12mm}@page plan{size:A4 landscape;margin:10mm}.plan{page:plan}@media print{.plan{grid-template-columns:1.5fr 1fr}}
 .dp{font-size:13px;line-height:1.45}.dp+.dp{margin-top:40px;border-top:3px double #111;padding-top:24px}
 .dp[dir=rtl]{font-family:"Noto Naskh Arabic","Public Sans",serif;font-size:14.5px}
-.dp-head{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;border-bottom:3px solid #8c1c13;padding-bottom:10px;margin-bottom:6px}
+.dp-head{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;border-bottom:2px solid #333;padding-bottom:10px;margin-bottom:6px}
 .dp-head h1{font-size:24px;margin:2px 0}.dp-k{font-size:11px;letter-spacing:.03em}.dp-num{font-size:15px}.dp-side{text-align:end;display:grid;gap:6px;justify-items:end;font-size:12px}
 .dp h3{font-size:14.5px;background:#f1eeea;border-inline-start:4px solid #8c1c13;padding:4px 8px;margin:16px 0 6px;border-bottom:0}
 .dp h4{font-size:12.5px;margin:10px 0 4px}
@@ -93,6 +94,8 @@ td,th{border-bottom:1px solid var(--line);padding:6px 4px;text-align:left;vertic
 .dp-ok{color:#1f7a45;font-weight:700}.dp-warn{color:#b7791f;font-weight:700}.dp-bad{color:#c0262d;font-weight:700}
 .dp-av{font-size:10.5px;color:#555;margin-top:16px;border-top:1px solid #ccc;padding-top:6px}
 @media print{.dp+.dp{break-before:page;border:0;margin:0;padding:0}.dp h3.pb{break-before:page}.dp-t tr{break-inside:avoid}.dp-plan{grid-template-columns:1.4fr 1fr}}
+.enr{display:grid;grid-template-columns:34px minmax(0,1fr) minmax(0,1fr) 40px;gap:6px;align-items:center;margin:6px 0}.enr b{color:var(--acc2)}
+.enr.bad input{border-color:var(--bad)}.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
 .leaflet-container{font:14px "Public Sans",sans-serif}
 @media print{body{overflow:visible}header,.bar,#map,aside,.hint,.qbox,.qres,.modal:not(#noteModal){display:none!important}#noteModal{position:static;display:block;background:none}#noteModal .sheet{max-height:none;width:auto;padding:0}.noprint{display:none!important}}
 </style>
@@ -104,7 +107,7 @@ td,th{border-bottom:1px solid var(--line);padding:6px 4px;text-align:left;vertic
   <button id="menuBtn" aria-controls="side">Menu</button>
 </header>
 <div id="map" role="application" aria-label="Carte"></div>
-<form class="qbox" id="qForm" role="search"><input id="qId" placeholder="N° de réquisition ou de titre foncier" inputmode="search" aria-label="Identifiant du terrain"><button class="btn pri">Chercher</button><button type="button" class="btn" id="demoBtn" title="Charger un vrai avis du BO (réquisition 16360)">Essai réel</button></form>
+<form class="qbox" id="qForm" role="search"><input id="qId" placeholder="N° de titre / réquisition, ou nom (ex. احمد)" inputmode="search" aria-label="Numéro ou nom à chercher"><select id="qReg" aria-label="Région"></select><button class="btn pri">Chercher</button><button type="button" class="btn" id="demoBtn" title="Charger un vrai avis du BO (réquisition 16360)">Essai réel</button></form>
 <div class="qres" id="qRes"></div>
 <div class="hint" id="hint"></div>
 <nav class="bar" aria-label="Outils de saisie">
@@ -112,7 +115,7 @@ td,th{border-bottom:1px solid var(--line);padding:6px 4px;text-align:left;vertic
   <button data-mode="LineString">Ligne</button>
   <button data-mode="Polygon">Polygone</button>
   <button id="gpsAdd">+ Position GPS</button>
-  <button id="enBtn">Saisir E/N</button>
+  <button id="enBtn">Bornes E/N</button>
   <button id="finish">Terminer</button>
   <button id="undo">Annuler sommet</button>
   <button id="center">Me centrer</button>
@@ -143,8 +146,8 @@ td,th{border-bottom:1px solid var(--line);padding:6px 4px;text-align:left;vertic
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/proj4js/2.9.0/proj4.js"></script>
 <script src="lib/sql-wasm.js"></script>
-<script src="app.js?v=7"></script>
-<script src="dossier.js?v=7"></script>
-<script src="ai.js?v=7"></script>
+<script src="app.js?v=8"></script>
+<script src="dossier.js?v=8"></script>
+<script src="ai.js?v=8"></script>
 </body>
 </html>
