@@ -11,3 +11,14 @@ Application web (PWA, hors ligne) pour monter un dossier foncier marocain à par
 Les documents produits sont **indicatifs** : ils ne remplacent pas les pièces officielles de l'ANCFCC ni la note de renseignements de l'agence urbaine.
 
 Hébergement : GitHub Pages (branche `main`, dossier racine).
+
+## Import automatique de l'avis (relais)
+
+Le site du BO n'accepte pas les appels JSON venant d'une autre application (CORS).
+Le fichier `worker.js` est un petit relais à déployer gratuitement sur Cloudflare Workers :
+
+1. Créer un compte gratuit sur Cloudflare, puis **Workers & Pages → Create → Worker**, nom `terrain-bo`, **Deploy**.
+2. **Edit code**, remplacer tout le code par le contenu de `worker.js`, **Deploy**.
+3. Copier l'adresse `https://terrain-bo.<compte>.workers.dev` et la coller dans l'app : **Menu → Bulletin Officiel → Adresse du relais**.
+
+Le relais ne transmet que la recherche (`/api/search`) et le lien PDF, et seulement pour `abdelhamid2007.github.io`.

@@ -406,7 +406,8 @@ function renderPane(){document.querySelectorAll('[data-tab]').forEach(b=>b.class
   else if(S.tab==='bo'){P.innerHTML=`<h2>Bulletin Officiel</h2>
     <div class="card"><div class="t">Rechercher dans le Bulletin Officiel</div><p class="mut" style="margin:4px 0">La question est copiée puis le moteur de recherche du BO s'ouvre : collez-la (appui long) et reportez le n° et la date du BO dans la fiche du texte.</p>
     <input id="boQ" placeholder="ex. décret homologation plan d'aménagement Témara"><div class="row" style="margin-top:8px"><button class="btn pri" id="boGo">Rechercher sur le BO</button></div>
-    <label for="boUrl">Adresse du moteur de recherche</label><input id="boUrl" value="${esc(S.boUrl||BO_URL)}"></div>
+    <label for="boUrl">Adresse du moteur de recherche</label><input id="boUrl" value="${esc(S.boUrl||BO_URL)}">
+    <label for="boProxy">Adresse du relais pour l'import automatique</label><input id="boProxy" placeholder="https://terrain-bo.votre-nom.workers.dev" value="${esc(S.boProxy||'')}"></div>
     <h3>Textes de référence</h3><p class="mut">Utilisés par les règles et les notes de terrain.</p>
     <input id="bq" placeholder="Filtrer les textes enregistrés…" value="">
     <div id="blist"></div><h3>Ajouter un texte</h3><button class="btn" id="bAdd">Nouveau texte</button>`;
@@ -419,6 +420,7 @@ function renderPane(){document.querySelectorAll('[data-tab]').forEach(b=>b.class
     list();$('#bq').oninput=list;
     $('#boGo').onclick=()=>boSearch($('#boQ').value.trim());
     $('#boUrl').onchange=e=>{S.boUrl=e.target.value.trim()||BO_URL;save()};
+    $('#boProxy').onchange=e=>{const v=e.target.value.trim();if(v&&!/^https:\/\//.test(v)){toast('L\'adresse doit commencer par https://');return}S.boProxy=v;save();toast(v?'Relais enregistré':'Relais retiré')};
     $('#bAdd').onclick=()=>{S.refs.push({id:'ref-'+uid(),titre:'Nouveau texte',dahir:'',bo:'',article:'',domaine:'',resume:'',statut:'à compléter'});save();list()};
   }
   else if(S.tab==='regles'){P.innerHTML=`<h2>Règles de contrôle</h2><p class="mut">Chaque règle est liée à un texte du BO. <code>val</code> peut être une valeur, <code>"zone:hauteur_max"</code> (règlement de la zone) ou <code>"champ:xxx"</code>. Opérateurs : = != &gt; &gt;= &lt; &lt;= in vide nonvide. <code>_zone</code> = zone(s) touchée(s).</p>

@@ -49,6 +49,7 @@ const BO_FIELDS=[['type','Type d\'avis'],['requisition','N° réquisition'],['ti
 
 /* ---------- Import automatique depuis bo.ai.mmsp.gov.ma ---------- */
 const BO_HOST='https://bo.ai.mmsp.gov.ma';
+const boApi=()=>(S().boProxy||BO_HOST).replace(/\/+$/,'');
 const reEsc=x=>x.replace(/[.*+?^${}()|[\]\\\/]/g,'\\$&');
 function extractAvis(text,num){const n=latin(num).split('/')[0].trim();if(!n)return null;
   const head=/(?:مطلب(?:\s+التحفيظ)?\s*(?:عدد|رقم)|الرسم\s+العقاري\s*(?:عدد|رقم)|r[ée]quisition\s*(?:n[°ºo]\.?)?|titre\s+foncier\s*(?:n[°ºo]\.?)?)\s*\d+/gi;
@@ -58,13 +59,13 @@ function extractAvis(text,num){const n=latin(num).split('/')[0].trim();if(!n)ret
   if(k>=0){const end=marks[k+1]?marks[k+1].i:text.length;return {seg:text.slice(marks[k].i,end).trim(),exact:true}}
   const i=text.search(own);if(i<0)return null;return {seg:text.slice(Math.max(0,i-600),i+1800).trim(),exact:false}}
 async function boFetch(num){const n=latin(num).split('/')[0].trim();
-  const r=await fetch(BO_HOST+'/api/search',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({usecase:'bulletinOfficiel',keywords:[n],filters:{},mandatories:[],limit:30,offset:0})});
+  const r=await fetch(boApi()+'/api/search',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({usecase:'bulletinOfficiel',keywords:[n],filters:{},mandatories:[],limit:30,offset:0})});
   if(!r.ok)throw new Error('Le BO a répondu '+r.status);const j=await r.json();
   return (j.results||[]).map(x=>{const e=extractAvis(String(x.text||''),num);if(!e)return null;const md=x.metadata||{};
     const cons=(e.seg.match(/المحافظ(?:ة)?\s+على\s+الاملاك\s+العقارية\s+ب([^\s:،,]+(?:\s+[^\s:،,]+)?)/)||String(x.text).match(/المحافظ(?:ة)?\s+على\s+الاملاك\s+العقارية\s+ب([^\s:،,]+(?:\s+[^\s:،,]+)?)/)||[])[1]||'';
     return {id:String(x.id),date:String(md.date||''),source:String(md.source||''),page:md.page_number,seg:e.seg,exact:e.exact,cons,suffixOk:!/\//.test(num)||e.seg.includes(latin(num).replace(/\s/g,''))}}).filter(Boolean)
     .sort((a,b)=>(b.exact-a.exact)||(b.suffixOk-a.suffixOk))}
-async function boPdf(id,page){const r=await fetch(BO_HOST+'/api/usecases/bulletinOfficiel/documents/'+encodeURIComponent(id)+'/pdf');const j=await r.json();
+async function boPdf(id,page){const r=await fetch(boApi()+'/api/usecases/bulletinOfficiel/documents/'+encodeURIComponent(id)+'/pdf');const j=await r.json();
   if(!j.available||!j.url)throw new Error('PDF indisponible');return (j.url.startsWith('http')?'':BO_HOST)+j.url+(page!=null?'#page='+(Number(page)+1):'')}
 function useAvis(c){D.boTexte=c.seg+`\nتاريخ النشر ${c.date}\nالمصدر (ملف PDF) ${c.source}\nصفحة ${c.page??''}`;D.boId=c.id;D.boPage=c.page;
   D.bo=Object.fromEntries(Object.entries(parseBO(D.boTexte)).filter(([k,v])=>v!==''&&v!==null));if(!D.bo.requisition&&D.type==='R')D.bo.requisition=D.numero;if(c.cons)D.bo.conservation=c.cons;persist()}
@@ -139,7 +140,7 @@ function openDossier(num){num=latin(num||'').trim();const key=normId(num);
 window.openDossier=openDossier;
 function persist(){S().dossiers[normId(D.numero)]=D;T.save()}
 async function autoImport(){const box=$('#dCands');if(!box)return;box.innerHTML='<p class="mut">Recherche dans le Bulletin Officiel…</p>';
-  let list;try{list=await boFetch(D.numero)}catch(e){box.innerHTML=`<div class="card">Le BO n'a pas pu être interrogé (${esc(e.message)}). Dans l'aperçu Claude, c'est normal : l'import marche dans la version en ligne. Vous pouvez aussi coller le texte à la main ci-dessous.</div>`;return}
+  let list;try{list=await boFetch(D.numero)}catch(e){box.innerHTML=`<div class="card">Le BO n'a pas pu être interrogé (${esc(e.message)}).${S().boProxy?' Vérifiez l\'adresse du relais.':' Le site du BO n\'accepte pas les appels directs d\'une autre application : il faut un relais (voir l\'onglet Bulletin Officiel du menu).'} Vous pouvez aussi coller le texte à la main ci-dessous.</div>`;return}
   if(!list.length){box.innerHTML='<div class="card">Aucun avis trouvé pour ce numéro dans le BO.</div>';return}
   if(list.length===1&&list[0].exact){useAvis(list[0]);render();T.toast('Avis importé depuis le BO '+list[0].source);return}
   box.innerHTML=`<p class="mut">${list.length} avis trouvés : le même numéro existe dans plusieurs conservations et années. Choisissez le bon (ville, date).</p>`+list.map((c,i)=>`<div class="card"><div class="row"><b dir="ltr">${esc(c.source)}</b><span class="mut">${esc(c.date)} · page ${esc(c.page)}</span>${c.cons?`<span class="tag neu" dir="rtl">${esc(c.cons)}</span>`:''}${c.exact?'':'<span class="tag warn">mention</span>'}</div>
