@@ -1,4 +1,4 @@
-const V='terrain-bo-v3';
+const V='terrain-bo-v4';
 const SHELL=['./','index.html','app.js','manifest.webmanifest','icon.svg','dossier.js','ai.js','lib/sql-wasm.js','lib/sql-wasm.wasm',
 'https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css',
 'https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js',
