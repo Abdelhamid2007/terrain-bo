@@ -49,7 +49,8 @@ const BO_FIELDS=[['type','Type d\'avis'],['requisition','N° réquisition'],['ti
 
 /* ---------- Import automatique depuis bo.ai.mmsp.gov.ma ---------- */
 const BO_HOST='https://bo.ai.mmsp.gov.ma';
-const boApi=()=>(S().boProxy||BO_HOST).replace(/\/+$/,'');
+const BO_RELAIS='https://terrain-bo.bahajjiabdelhamid.workers.dev';
+const boApi=()=>(S().boProxy||(location.hostname.endsWith('github.io')?BO_RELAIS:BO_HOST)).replace(/\/+$/,'');
 const reEsc=x=>x.replace(/[.*+?^${}()|[\]\\\/]/g,'\\$&');
 function extractAvis(text,num){const n=latin(num).split('/')[0].trim();if(!n)return null;
   const head=/(?:مطلب(?:\s+التحفيظ)?\s*(?:عدد|رقم)|الرسم\s+العقاري\s*(?:عدد|رقم)|r[ée]quisition\s*(?:n[°ºo]\.?)?|titre\s+foncier\s*(?:n[°ºo]\.?)?)\s*\d+/gi;
