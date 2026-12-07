@@ -328,5 +328,64 @@
   },
   "effort": "medium",
   "max_tokens": 16000
+ },
+ "bornes": {
+  "effort": "medium",
+  "max_tokens": 8000,
+  "system": "Tu lis la photo d'un document foncier marocain : plan de bornage, plan foncier, procès-verbal de bornage ou tableau de coordonnées.\nExtrais la liste des bornes avec leurs coordonnées planes Lambert Maroc, en mètres :\n- E (ou X) et N (ou Y) ; au Maroc, E est en général entre 50 000 et 1 300 000 et N entre 20 000 et 900 000.\n- Garde l'ordre du tableau (B1, B2…) ou, à défaut, l'ordre du tour de la parcelle.\n- Recopie les chiffres exactement, avec les décimales. N'invente et ne devine aucun chiffre : si une valeur est illisible, n'inclus pas cette borne et signale-la dans remarques.\n- systeme : lambert_nord ou lambert_sud si le document l'indique (ou si la zone est évidente), sinon inconnu.\n- lisibilite : bonne, moyenne ou faible selon la qualité de la photo.\n- remarques : en français, court : bornes illisibles, doutes, titre ou réquisition lus sur le document.",
+  "schema": {
+   "type": "object",
+   "additionalProperties": false,
+   "required": [
+    "systeme",
+    "bornes",
+    "lisibilite",
+    "remarques"
+   ],
+   "properties": {
+    "systeme": {
+     "type": "string",
+     "enum": [
+      "lambert_nord",
+      "lambert_sud",
+      "inconnu"
+     ]
+    },
+    "bornes": {
+     "type": "array",
+     "items": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+       "nom",
+       "e",
+       "n"
+      ],
+      "properties": {
+       "nom": {
+        "type": "string"
+       },
+       "e": {
+        "type": "number"
+       },
+       "n": {
+        "type": "number"
+       }
+      }
+     }
+    },
+    "lisibilite": {
+     "type": "string",
+     "enum": [
+      "bonne",
+      "moyenne",
+      "faible"
+     ]
+    },
+    "remarques": {
+     "type": "string"
+    }
+   }
+  }
  }
 }

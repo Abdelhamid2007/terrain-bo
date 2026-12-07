@@ -1,0 +1,7 @@
+{
+  "appId": "ma.terrainbo.app",
+  "appName": "Terrain BO",
+  "webDir": "www",
+  "android": { "allowMixedContent": false, "backgroundColor": "#8c1c13" },
+  "server": { "androidScheme": "https" }
+}

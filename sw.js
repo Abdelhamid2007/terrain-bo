@@ -1,8 +1,5 @@
-const V='terrain-bo-v10';
-const SHELL=['./','index.html','app.js?v=10','manifest.webmanifest','icon.svg','dossier.js?v=10','ai.js?v=10','i18n-ar.js?v=10','guide.js?v=10','esquisse.js?v=10','prompts.json','lib/sql-wasm.js','lib/sql-wasm.wasm',
-'https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css',
-'https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js',
-'https://cdnjs.cloudflare.com/ajax/libs/proj4js/2.9.0/proj4.js'];
+const V='terrain-bo-v11';
+const SHELL=['./', 'index.html', 'manifest.webmanifest', 'icon.svg', 'prompts.json', 'carte.js?v=11', 'app.js?v=11', 'dossier.js?v=11', 'ai.js?v=11', 'i18n-ar.js?v=11', 'esquisse.js?v=11', 'guide.js?v=11', 'outils.js?v=11', 'mobile.js?v=11', 'lib/sql-wasm.js', 'lib/sql-wasm.wasm', 'lib/leaflet.min.css', 'lib/leaflet.min.js', 'lib/proj4.js', 'lib/html2canvas.min.js', 'lib/jspdf.umd.min.js'];
 self.addEventListener('install',e=>{e.waitUntil(caches.open(V).then(c=>c.addAll(SHELL)).then(()=>self.skipWaiting()))});
 self.addEventListener('activate',e=>{e.waitUntil(caches.keys().then(k=>Promise.all(k.filter(x=>x!==V&&x!=='tiles').map(x=>caches.delete(x)))).then(()=>self.clients.claim()))});
 self.addEventListener('fetch',e=>{const u=e.request.url;if(e.request.method!=='GET')return;

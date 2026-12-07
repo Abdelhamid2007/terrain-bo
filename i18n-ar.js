@@ -288,7 +288,127 @@ window.TBO_AR={
 "L'esquisse place la superficie déclarée au BO là où vous pensez que se trouve le terrain. Ce n'est pas un bornage.": "يضع التصميم التقريبي المساحة المصرح بها حيث تعتقد أن العقار يوجد. وهو ليس تحديدا.",
 "Esquisse placée.": "تم وضع التصميم التقريبي.",
 "Saisissez les vraies bornes quand vous les aurez ; vous pouvez déjà créer le PDF (marqué « esquisse »).": "أدخل الأنصاب الحقيقية عندما تتوفر؛ ويمكنك الآن إنشاء PDF (مع الإشارة إلى أنه تقريبي).",
-"Parcelle trouvée": "تم العثور على القطعة"
+"Parcelle trouvée": "تم العثور على القطعة",
+"Obtenez le dossier en français et en arabe, avec le plan du terrain. L’agent intelligent peut aussi rédiger la fiche terrain.": "احصل على الملف بالفرنسية والعربية مع تصميم العقار. ويمكن للوكيل الذكي أيضا تحرير البطاقة الميدانية.",
+"L’agent intelligent": "الوكيل الذكي",
+"Fiche terrain, lecture des plans et correction de texte : agent intelligent fourni par Anthropic, sur demande de l'utilisateur.": "البطاقة الميدانية وتصحيح النص: الوكيل الذكي (Anthropic)، بطلب من المستعمل.",
+"Quand vous faites appel à l’agent intelligent, le texte de l'avis et les bornes de ce dossier sont envoyés à Anthropic pour la rédiger.": "عند طلب بطاقة من الوكيل الذكي، يرسل نص الإعلان وأنصاب هذا الملف إلى Anthropic لتحريرها.",
+"Vous pouvez refaire le PDF, ou demander la fiche terrain à l’agent intelligent.": "يمكنك إعادة إنشاء PDF، أو طلب البطاقة الميدانية من الوكيل الذكي.",
+"3. Fiche terrain par l’agent intelligent": "3. البطاقة الميدانية بواسطة الوكيل الذكي (ذكاء اصطناعي)",
+"Collez votre clé API Anthropic une seule fois. Elle reste dans ce navigateur et n'est envoyée qu'à Anthropic.": "الصق مفتاح Anthropic API مرة واحدة. يبقى في هذا المتصفح ولا يرسل إلا إلى Anthropic.",
+"Générer la fiche avec l’agent intelligent": "إنشاء البطاقة بواسطة الوكيل الذكي",
+"Régénérer la fiche avec l’agent intelligent": "إعادة إنشاء البطاقة بواسطة الوكيل الذكي",
+"L’agent intelligent rédige la fiche…": "الوكيل الذكي يحرر البطاقة…",
+"Corriger le texte avec l’agent intelligent": "تصحيح النص بواسطة الوكيل الذكي",
+"L’agent intelligent corrige le texte…": "الوكيل الذكي يصحح النص…",
+"Pour une correction plus complète par l’agent intelligent, enregistrez votre clé API à l'étape 3.": "لتصحيح أشمل بواسطة الوكيل الذكي، سجل مفتاح API في المرحلة 3.",
+"Voir le texte corrigé par l’agent intelligent et les corrections": "عرض النص المصحح من الوكيل الذكي والتصحيحات",
+"Clé API Anthropic": "مفتاح Anthropic API",
+"Pas de connexion Internet : la recherche au BO et l’agent intelligent sont en pause. Vos dossiers restent enregistrés sur cet appareil.": "لا يوجد اتصال بالإنترنت: البحث في الجريدة الرسمية و الوكيل الذكي متوقفان. ملفاتك تبقى محفوظة على هذا الجهاز.",
+"L’agent intelligent a refusé de traiter ce dossier.": "رفض الوكيل الذكي معالجة هذا الملف.",
+"L’agent intelligent est très sollicité : réessayez dans une minute.": "الوكيل الذكي مشغول جدا: أعد المحاولة بعد دقيقة.",
+"L’agent intelligent n'est pas disponible : ajoutez votre clé API.": "الوكيل الذكي غير متاح: أضف مفتاح API الخاص بك.",
+"L’agent intelligent ne répond pas : vérifiez Internet.": "الوكيل الذكي لا يرد: تحقق من الإنترنت.",
+"Impossible de charger le module l’agent intelligent : vérifiez Internet.": "تعذر تحميل وحدة الوكيل الذكي: تحقق من الإنترنت.",
+"L’agent intelligent n'est pas activé sur ce relais.": "الوكيل الذكي غير مفعل على هذا المرحّل.",
+"Le service l’agent intelligent a atteint sa limite du jour. Réessayez demain.": "بلغت خدمة الوكيل الذكي حدها اليومي. أعد المحاولة غدا.",
+"Ce n'est pas une clé API Anthropic (elle commence par sk-ant-)": "هذا ليس مفتاح Anthropic API (يبدأ بـ sk-ant-)",
+"Fiche terrain rédigée par l’agent intelligent": "حرر الوكيل الذكي البطاقة الميدانية",
+"Texte corrigé et champs remplis par l’agent intelligent : vérifiez-les": "صحح الوكيل الذكي النص وملأ الخانات: تحقق منها",
+"l’agent intelligent": "الوكيل الذكي",
+"Agent intelligent": "الوكيل الذكي",
+"Type": "النوع",
+"1. Bulletin Officiel": "1. الجريدة الرسمية",
+"Chercher un autre avis": "البحث عن إعلان آخر",
+"Actualiser": "تحديث",
+"Date du bornage": "تاريخ التحديد",
+"Chercher tous les avis de ce numéro": "البحث عن كل إعلانات هذا الرقم",
+"Pas encore cherché.": "لم يتم البحث بعد.",
+"· Extrait de réquisition": "· خلاصة مطلب التحفيظ",
+"· Clôture de bornage": "· انتهاء التحديد",
+"· Rectificatif": "· إصلاح",
+"· Avis": "· إعلان",
+"Photos du terrain (0)": "صور العقار (0)",
+"Vue générale": "منظر عام",
+"Construction": "بناء",
+"Accès / voisinage": "المدخل / الجوار",
+"📷 Prendre une photo": "📷 التقاط صورة",
+"Chaque photo garde la date et la position GPS du téléphone. Elles sont ajoutées au PDF.": "تحتفظ كل صورة بتاريخها وموقع GPS الهاتف، وتضاف إلى ملف PDF.",
+"Confirmer": "تأكيد",
+"Le dossier s'ouvre en aperçu, avec les boutons « Enregistrer le PDF » et « Partager » (WhatsApp, e-mail…).": "يفتح الملف في معاينة، مع زري «حفظ PDF» و«مشاركة» (واتساب، بريد إلكتروني…).",
+"5. Suivi du dossier": "5. تتبع الملف",
+"Statut": "الحالة",
+"En préparation": "قيد الإعداد",
+"Avis publié": "الإعلان منشور",
+"Bornage fait": "تم التحديد",
+"Opposition en cours": "تعرض جار",
+"Titre établi": "تم تأسيس الرسم",
+"Classé": "محفوظ",
+"Rappel le": "تذكير يوم",
+"Note du rappel (ex. relancer la Conservation)": "ملاحظة التذكير (مثلا مراجعة المحافظة)",
+"Me le rappeler": "ذكّرني بذلك",
+"Export DXF (AutoCAD)": "تصدير DXF (AutoCAD)",
+"Export KML (Google Earth)": "تصدير KML (Google Earth)",
+"La restauration ajoute les dossiers du fichier à ceux de l'appareil, sans rien effacer. Les photos sont comprises dans la sauvegarde.": "يضيف الاسترجاع ملفات النسخة إلى ملفات الجهاز دون حذف أي شيء. الصور مضمنة في النسخة الاحتياطية.",
+"Enregistrer le PDF": "حفظ PDF",
+"Partager": "مشاركة",
+"Imprimer": "طباعة",
+"Création du PDF…": "جاري إنشاء PDF…",
+"📷 Lire un plan de bornage en photo": "📷 قراءة تصميم التحديد من صورة",
+"Verrouillage": "القفل",
+"Protégez vos dossiers : un mot de passe sera demandé à chaque ouverture de l’application.": "احم ملفاتك: ستُطلب كلمة سر عند كل فتح للتطبيق.",
+"Protéger par un mot de passe": "الحماية بكلمة سر",
+"Changer le mot de passe": "تغيير كلمة السر",
+"Retirer le verrou": "إزالة القفل",
+"Retirer": "إزالة",
+"L’application est protégée par un mot de passe. Elle se verrouille à l’ouverture et après 2 minutes en arrière-plan.": "التطبيق محمي بكلمة سر. يُقفل عند الفتح وبعد دقيقتين في الخلفية.",
+"L’application est protégée par un mot de passe et par l’empreinte digitale. Elle se verrouille à l’ouverture et après 2 minutes en arrière-plan.": "التطبيق محمي بكلمة سر وببصمة الإصبع. يُقفل عند الفتح وبعد دقيقتين في الخلفية.",
+"Déverrouiller aussi avec l’empreinte digitale": "فتح القفل أيضا ببصمة الإصبع",
+"Empreinte digitale non disponible sur cet appareil ou ce navigateur.": "بصمة الإصبع غير متاحة على هذا الجهاز أو المتصفح.",
+"Mesure GPS": "قياس GPS",
+"Durée de la mesure moyennée d’une borne": "مدة القياس المتوسط للنصب",
+"10 secondes": "10 ثوان",
+"30 secondes (conseillé)": "30 ثانية (مستحسن)",
+"1 minute (plus précis)": "دقيقة واحدة (أدق)",
+"Pas de moyenne (instantané)": "بدون متوسط (فوري)",
+"Carte hors ligne": "الخريطة دون اتصال",
+"Vider la carte gardée": "إفراغ الخريطة المحفوظة",
+"Choisir un mot de passe": "اختيار كلمة سر",
+"Retenez-le bien : s’il est oublié, il faudra effacer les données de l’appareil. Faites une sauvegarde avant.": "احفظها جيدا: إذا نُسيت، يجب مسح معطيات الجهاز. احفظ نسخة احتياطية قبل ذلك.",
+"Nouveau mot de passe (6 caractères ou plus)": "كلمة سر جديدة (6 أحرف أو أكثر)",
+"Retapez-le": "أعد كتابتها",
+"Mot de passe actuel": "كلمة السر الحالية",
+"Application verrouillée": "التطبيق مقفل",
+"Déverrouiller": "فتح القفل",
+"Mot de passe oublié ?": "نسيت كلمة السر؟",
+"Mot de passe": "كلمة السر",
+"Mot de passe oublié": "نسيت كلمة السر",
+"👆 Utiliser l’empreinte": "👆 استعمال البصمة",
+"Le mot de passe n’est gardé nulle part : personne ne peut le retrouver. La seule solution est d’": "كلمة السر غير محفوظة في أي مكان: لا يمكن لأحد استرجاعها. الحل الوحيد هو",
+"effacer toutes les données de l’application sur cet appareil": "مسح كل معطيات التطبيق على هذا الجهاز",
+"(dossiers, bornes, photos, réglages).": "(الملفات، الأنصاب، الصور، الإعدادات).",
+"Si vous avez une sauvegarde, vous pourrez la restaurer ensuite (Aide, puis « Restaurer une sauvegarde »).": "إذا كانت لديك نسخة احتياطية، يمكنك استرجاعها بعد ذلك (مساعدة، ثم «استرجاع نسخة محفوظة»).",
+"Pour confirmer, tapez": "للتأكيد، اكتب",
+"Tout effacer": "مسح الكل",
+"🔔 Un rappel arrive à échéance": "🔔 حان موعد تذكير",
+"Plus tard": "لاحقا",
+"Mot de passe incorrect.": "كلمة السر غير صحيحة.",
+"Mot de passe actuel incorrect.": "كلمة السر الحالية غير صحيحة.",
+"6 caractères au moins.": "6 أحرف على الأقل.",
+"Les deux mots de passe sont différents.": "كلمتا السر مختلفتان.",
+"Empreinte non reconnue : utilisez le mot de passe.": "لم يتم التعرف على البصمة: استعمل كلمة السر.",
+"Empreinte annulée : utilisez le mot de passe.": "تم إلغاء البصمة: استعمل كلمة السر.",
+"Verrou activé.": "تم تفعيل القفل.",
+"Mot de passe changé.": "تم تغيير كلمة السر.",
+"Verrou retiré.": "تمت إزالة القفل.",
+"Empreinte activée.": "تم تفعيل البصمة.",
+"Empreinte désactivée.": "تم إلغاء البصمة.",
+"Carte gardée vidée.": "تم إفراغ الخريطة المحفوظة.",
+"Photo : lecture de la position GPS…": "صورة: قراءة موقع GPS…",
+"Photo enregistrée, sans position GPS": "تم حفظ الصورة دون موقع GPS",
+"Photo illisible": "صورة غير مقروءة",
+"Aucune parcelle dans ce dossier": "لا توجد قطعة في هذا الملف",
+"Sauvegarde prête : gardez ce fichier (Drive, WhatsApp à vous-même, clé USB…).": "النسخة الاحتياطية جاهزة: احتفظ بهذا الملف (Drive، واتساب لنفسك، مفتاح USB…)."
 },
 "patterns": [
 [
@@ -396,12 +516,12 @@ window.TBO_AR={
 "الإصدار $1"
 ],
 [
-"Demandes Claude restantes aujourd'hui : (\\d+)",
-"الطلبات المتبقية لـ Claude اليوم: $1"
+"Demandes l’agent intelligent restantes aujourd'hui : (\\d+)",
+"الطلبات المتبقية للوكيل الذكي اليوم: $1"
 ],
 [
-"Limite atteinte : (\\d+) demandes à Claude par jour\\. Réessayez demain\\.",
-"تم بلوغ الحد: $1 طلبا لـ Claude في اليوم. أعد المحاولة غدا."
+"Limite atteinte : (\\d+) demandes à l’agent intelligent par jour\\. Réessayez demain\\.",
+"تم بلوغ الحد: $1 طلبا للوكيل الذكي في اليوم. أعد المحاولة غدا."
 ],
 [
 "Enregistré : conforme",
@@ -420,8 +540,8 @@ window.TBO_AR={
 "تم تصحيح $1 خطأ مسح تلقائيا."
 ],
 [
-"(\\d+) erreur\\(s\\) de scan corrigée\\(s\\) automatiquement\\. Claude a corrigé (\\d+) passage\\(s\\)\\.",
-"تم تصحيح $1 خطأ مسح تلقائيا. وصحح Claude $2 مقطعا."
+"(\\d+) erreur\\(s\\) de scan corrigée\\(s\\) automatiquement\\. L’agent intelligent a corrigé (\\d+) passage\\(s\\)\\.",
+"تم تصحيح $1 خطأ مسح تلقائيا. وصحح الوكيل الذكي $2 مقطعا."
 ],
 [
 "Avis importé depuis le BO (.+)",
@@ -450,6 +570,58 @@ window.TBO_AR={
 [
 "(.+) · environ (\\d+) m × (\\d+) m",
 "$1 · حوالي $2 م × $3 م"
+],
+[
+"Historique de la réquisition au BO \\((\\d+) avis\\)",
+"تاريخ المطلب في الجريدة الرسمية ($1 إعلان)"
+],
+[
+"Historique de la réquisition au BO",
+"تاريخ المطلب في الجريدة الرسمية"
+],
+[
+"Photos du terrain \\((\\d+)\\)",
+"صور العقار ($1)"
+],
+[
+"Titre (\\d[\\d/]*) – (.+)",
+"الرسم $1 – $2"
+],
+[
+"Réquisition (\\d[\\d/]*) – (.+)",
+"المطلب $1 – $2"
+],
+[
+"Titre (\\d[\\d/]*)",
+"الرسم $1"
+],
+[
+"Réquisition (\\d[\\d/]*)",
+"المطلب $1"
+],
+[
+"🔔 (\\d+) rappels arrivent à échéance",
+"🔔 حان موعد $1 تذكيرات"
+],
+[
+"Les morceaux de carte déjà affichés sont gardés sur l’appareil et restent visibles sans réseau \\((\\d+) morceaux gardés\\)\\. Pour préparer une sortie, parcourez la zone avant de partir, avec du réseau, aux zooms utiles\\. Le téléchargement de zones entières à l’avance n’est pas permis par OpenStreetMap\\.",
+"تُحفظ أجزاء الخريطة التي سبق عرضها على الجهاز وتبقى ظاهرة دون شبكة ($1 جزءا محفوظا). لتحضير خرجة، تصفح المنطقة قبل الذهاب، مع الشبكة، بمستويات التكبير المفيدة. لا يسمح OpenStreetMap بتحميل مناطق كاملة مسبقا."
+],
+[
+"Mot de passe incorrect\\. Patientez (\\d+) s\\.",
+"كلمة السر غير صحيحة. انتظر $1 ث."
+],
+[
+"Trop d’essais\\. Patientez (\\d+) s\\.",
+"محاولات كثيرة. انتظر $1 ث."
+],
+[
+"Photo enregistrée avec sa position \\(± (\\d+) m\\)",
+"تم حفظ الصورة مع موقعها (± $1 م)"
+],
+[
+"Mesure GPS : (.+)",
+"قياس GPS: $1"
 ]
 ]
 };

@@ -66,9 +66,10 @@ const BO_FIELDS=[['type','Type d\'avis'],['requisition','N° réquisition'],['ti
 /* ---------- Import automatique depuis bo.ai.mmsp.gov.ma ---------- */
 const BO_HOST='https://bo.ai.mmsp.gov.ma';
 const BO_RELAIS='https://terrain-bo.bahajjiabdelhamid.workers.dev';
-const boApi=()=>(S().boProxy||(location.hostname.endsWith('github.io')?BO_RELAIS:BO_HOST)).replace(/\/+$/,'');
+const viaRelais=()=>location.hostname.endsWith('github.io')||!!(window.Capacitor&&window.Capacitor.isNativePlatform&&window.Capacitor.isNativePlatform());
+const boApi=()=>(S().boProxy||(viaRelais()?BO_RELAIS:BO_HOST)).replace(/\/+$/,'');
 const track=e=>T.track&&T.track(e);
-window.TBO_relais=()=>(S().boProxy||(location.hostname.endsWith('github.io')?BO_RELAIS:'')).replace(/\/+$/,'');
+window.TBO_relais=()=>(S().boProxy||(viaRelais()?BO_RELAIS:'')).replace(/\/+$/,'');
 async function boPost(body){if(!navigator.onLine)throw new Error('Pas de connexion Internet. Vos dossiers restent enregistrés ; réessayez quand le réseau revient.');
   const ac=new AbortController(),to=setTimeout(()=>ac.abort(),25000);let r;
   try{r=await fetch(boApi()+'/api/search',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body),signal:ac.signal})}
@@ -110,7 +111,7 @@ async function boFetch(num){const n=latin(num).split('/')[0].trim();
     .sort((a,b)=>(b.exact-a.exact)||(b.suffixOk-a.suffixOk))}
 async function boPdf(id,page){const r=await fetch(boApi()+'/api/usecases/bulletinOfficiel/documents/'+encodeURIComponent(id)+'/pdf');const j=await r.json();
   if(!j.available||!j.url)throw new Error('PDF indisponible');return (j.url.startsWith('http')?'':BO_HOST)+j.url+(page!=null?'#page='+(Number(page)+1):'')}
-function useAvis(c){track('avis_importe');D.ocr=null;D.boTexte=c.seg+`\nتاريخ النشر ${c.date}\nالمصدر (ملف PDF) ${c.source}\nصفحة ${c.page??''}`;D.boId=c.id;D.boPage=c.page;
+function useAvis(c){track('avis_importe');D.ocr=null;setTimeout(()=>{if(LAST&&LAST.num===D.numero){histFrom(LAST.list);if($('#dHist'))renderHist()}},0);D.boTexte=c.seg+`\nتاريخ النشر ${c.date}\nالمصدر (ملف PDF) ${c.source}\nصفحة ${c.page??''}`;D.boId=c.id;D.boPage=c.page;
   D.bo=Object.fromEntries(Object.entries(parseBO(D.boTexte)).filter(([k,v])=>v!==''&&v!==null));if(!D.bo.requisition&&D.type==='R')D.bo.requisition=D.numero;if(c.cons)D.bo.conservation=c.cons;persist()}
 
 /* ---------- Import QField : GeoPackage (.gpkg) ---------- */
@@ -187,6 +188,7 @@ window.TBO_parseSurf=parseSurf;window.TBO_parseBO=parseBO;window.TBO_extractAvis
 function persist(){S().dossiers[normId(D.numero)]=D;T.save()}
 async function autoImport(){const box=$('#dCands');if(!box)return;box.innerHTML='<p class="mut">Recherche dans le Bulletin Officiel…</p>';
   let list;try{list=await boFetch(D.numero)}catch(e){box.innerHTML=`<div class="card err">${esc(e.message)}<div class="row" style="margin-top:6px"><button class="btn sm" id="dRetry">Réessayer</button></div><div class="mut">Vous pouvez aussi coller le texte de l'avis à la main ci-dessous.</div></div>`;box.querySelector('#dRetry').onclick=autoImport;return}
+  LAST={num:D.numero,list:list.slice()};
   if(!list.length){track('avis_absent');box.innerHTML='<div class="card">Aucun avis trouvé pour ce numéro dans le Bulletin Officiel. Vérifiez le numéro, ou cherchez par nom du propriétaire. Vous pouvez aussi coller le texte de l\'avis à la main ci-dessous.</div>';return}
   const reg=D.region||'',all=list.length,regName=(REGIONS.find(r=>r[0]===reg)||[])[1]||'';
   if(reg&&!D._showAll){const f=list.filter(c=>c.regions.includes(reg));if(f.length)list=f;else{box.innerHTML=`<div class="card">Aucun avis de la région ${esc(regName)} pour ce numéro (${all} dans tout le Maroc). <button class="btn sm" id="dAll">Voir tous les avis</button></div>`;box.querySelector('#dAll').onclick=()=>{D._showAll=true;autoImport()};return}}
@@ -195,6 +197,25 @@ async function autoImport(){const box=$('#dCands');if(!box)return;box.innerHTML=
     <div dir="rtl" style="font-size:14px;margin:6px 0">${esc(c.seg.slice(0,260))}…</div><button class="btn sm pri" data-use="${i}">Utiliser cet avis</button></div>`).join('');
   if(box.querySelector('#dAll'))box.querySelector('#dAll').onclick=()=>{D._showAll=true;autoImport()};
   box.querySelectorAll('[data-use]').forEach(b=>b.onclick=()=>{useAvis(list[+b.dataset.use]);render();T.toast('Avis importé : vérifiez les informations lues')})}
+const STATUTS=['En préparation','Avis publié','Bornage fait','Opposition en cours','Titre établi','Classé'];
+const fmtD=s=>{const d=new Date(s);return isNaN(d)?s:d.toLocaleDateString('fr-FR')};
+let LAST=null;
+const typeAvis=s=>/وقع التحديد|انتهاء التحديد|اختتام التحديد|cl[ôo]ture\s+de\s+bornage/i.test(s)?'Clôture de bornage':/اصلاح|إصلاح|استدراك|تصحيح|rectificati/i.test(s)?'Rectificatif':/بمقتضى مطلب|extrait|ملخص|خلاصة/i.test(s)?'Extrait de réquisition':'Avis';
+function histFrom(list){const cons=D.bo&&D.bo.conservation,reg=D.region;
+  let h=list.filter(c=>c.exact&&(cons?c.cons&&normAr(c.cons)===normAr(cons):reg?c.regions.includes(reg):true));
+  if(!h.length&&D.boId)h=list.filter(c=>c.id===D.boId);
+  h=h.map(c=>({id:c.id,date:c.date,source:c.source,page:c.page,type:typeAvis(c.seg),cons:c.cons})).sort((a,b)=>a.date<b.date?-1:1);
+  const seen=new Set();h=h.filter(x=>{const k=x.id+x.type;if(seen.has(k))return false;seen.add(k);return true});
+  D.historique=h;const b=[...h].reverse().find(x=>x.type==='Clôture de bornage');
+  if(b){const d=new Date(b.date);if(!isNaN(d)){d.setMonth(d.getMonth()+2);D.opposition=d.toISOString().slice(0,10)}}else D.opposition='';persist()}
+function renderHist(){const box=$('#dHist');if(!box)return;const h=D.historique;
+  box.innerHTML=`<details${h&&h.length>1?' open':''}><summary class="mut" style="cursor:pointer;padding:6px 0">Historique de la réquisition au BO${h?` (${h.length} avis)`:''}</summary>
+   ${h&&h.length?`<ol class="frise">${h.map(x=>`<li${x.id===D.boId?' class="cur"':''}><b>${esc(x.date)}</b> · ${esc(x.type)} <span class="mut">${esc(x.source)}${x.page!=null?' p. '+(Number(x.page)+1):''}${x.cons?' · '+esc(x.cons):''}</span></li>`).join('')}</ol>
+     ${D.opposition?`<p class="mut">Fin du délai d'opposition (indicatif) : <b>${esc(fmtD(D.opposition))}</b>, deux mois après l'avis de clôture de bornage (art. 24 du dahir du 12 août 1913). À vérifier auprès de la Conservation foncière.</p>`:''}`
+     :'<p class="mut">Pas encore cherché.</p>'}
+   <button class="btn sm" id="dHistGo">${h?'Actualiser':'Chercher tous les avis de ce numéro'}</button></details>`;
+  $('#dHistGo').onclick=async()=>{const b=$('#dHistGo');b.disabled=true;b.textContent='Recherche…';
+    try{const list=LAST&&LAST.num===D.numero?LAST.list:await boFetch(D.numero);LAST={num:D.numero,list};histFrom(list);render()}catch(e){b.disabled=false;b.textContent='Réessayer';T.toast(e.message,6000)}}}
 function render(){const fs=$('#formSheet'),f=S().features.find(x=>x.id===D.featureId),matches=findById(D.numero);
   const area=f?T.areaM2(f.geom):null,bo=D.bo||{},boA=bo.superficie_m2;
   fs.innerHTML=`<h2>Dossier ${D.type==='TF'?'TF':'réquisition'} ${esc(D.numero)}</h2>
@@ -203,12 +224,13 @@ function render(){const fs=$('#formSheet'),f=S().features.find(x=>x.id===D.featu
   <label for="dReg">Région</label><select id="dReg"><option value="">Toutes les régions</option>${REGIONS.map(r=>`<option value="${r[0]}" ${D.region===r[0]?'selected':''}>${esc(r[1])}</option>`).join('')}</select>
   <div class="row" style="margin-top:8px"><button class="btn pri" id="dAuto">${D.boTexte?'Chercher un autre avis':'Importer l\'avis depuis le BO'}</button>${D.boId?'<button class="btn" id="dPdf">PDF du BO</button>':''}</div>
   <div id="dCands"></div>
+  <div id="dHist"></div>
   <details${D.boTexte?'':' '}><summary class="mut" style="cursor:pointer;padding:6px 0">Texte de l'avis${D.boTexte?' (importé)':' : coller à la main'}</summary>
   <textarea id="dTxt" style="min-height:110px" aria-label="Texte de l'avis">${esc(D.boTexte)}</textarea>
   <div class="row" style="margin-top:6px"><button class="btn" id="dParse">Lire l'avis</button><button class="btn sm" id="dBo">Ouvrir le site du BO</button></div></details>
   ${bo.propriete||bo.requerant||bo.superficie_txt?`<div class="card"><b>${esc(bo.propriete||'—')}</b><div class="mut">${esc([bo.requerant,bo.situation,bo.superficie_txt].filter(Boolean).join(' · '))}${bo.bo_numero?' · BO '+esc(bo.bo_numero):''}</div></div>`:''}
-  ${D.boTexte?`<p class="mut">${fixOCR(D.boTexte).n} erreur(s) de scan corrigée(s) automatiquement.${D.ocr?` Claude a corrigé ${D.ocr.corrections.length} passage(s).`:''}</p>`:''}
-  ${D.ocr?`<details><summary class="mut" style="cursor:pointer;padding:6px 0">Voir le texte corrigé par Claude et les corrections</summary><div class="card" dir="rtl" style="white-space:pre-wrap;font-size:14px">${esc(D.ocr.texte_corrige)}</div>
+  ${D.boTexte?`<p class="mut">${fixOCR(D.boTexte).n} erreur(s) de scan corrigée(s) automatiquement.${D.ocr?` L’agent intelligent a corrigé ${D.ocr.corrections.length} passage(s).`:''}</p>`:''}
+  ${D.ocr?`<details><summary class="mut" style="cursor:pointer;padding:6px 0">Voir le texte corrigé par l’agent intelligent et les corrections</summary><div class="card" dir="rtl" style="white-space:pre-wrap;font-size:14px">${esc(D.ocr.texte_corrige)}</div>
     <table>${D.ocr.corrections.map(c=>`<tr><td dir="auto" style="color:var(--bad)">${esc(c.avant)}</td><td>→</td><td dir="auto" style="color:var(--ok)">${esc(c.apres)}</td></tr>`).join('')}</table></details>`:''}
   <div id="dOcrIA"></div>
   <details><summary class="mut" style="cursor:pointer;padding:6px 0">Voir et corriger les informations lues</summary>
@@ -228,10 +250,17 @@ function render(){const fs=$('#formSheet'),f=S().features.find(x=>x.id===D.featu
      <p class="mut" style="margin:6px 0 0">L'esquisse place la superficie déclarée au BO là où vous pensez que se trouve le terrain. Ce n'est pas un bornage.</p></div>`}
   <details><summary class="mut" style="cursor:pointer;padding:6px 0">Option : j'ai un fichier QField (.gpkg)</summary>
   <label class="btn" style="display:inline-flex;align-items:center;margin:6px 0">Importer QField (.gpkg)<input type="file" accept=".gpkg,.sqlite,.db" id="dGpkg" hidden></label></details>
+  <div id="dPhotos"></div>
   <div id="dIA"></div>
   <h3>4. Dossier PDF</h3>
   <div class="row"><button class="btn pri" data-pdf="fr">Français</button><button class="btn pri" data-pdf="ar">العربية</button><button class="btn" data-pdf="both">Les deux</button><button class="btn" id="dClose" style="margin-left:auto">Fermer</button></div>
-  <p class="mut">Le dossier s'ouvre en aperçu : « Imprimer / PDF » puis « Enregistrer au format PDF ».</p>`;
+  <p class="mut">Le dossier s'ouvre en aperçu, avec les boutons « Enregistrer le PDF » et « Partager » (WhatsApp, e-mail…).</p>
+  ${f?`<div class="row" style="margin-top:6px"><button class="btn sm" data-exp="dxf">Export DXF (AutoCAD)</button><button class="btn sm" data-exp="kml">Export KML (Google Earth)</button></div>`:''}
+  <h3>5. Suivi du dossier</h3>
+  <div class="row"><label for="dStat" style="margin:0">Statut</label><select id="dStat" style="width:auto">${STATUTS.map(s=>`<option ${D.statut===s?'selected':''}>${s}</option>`).join('')}</select></div>
+  <div class="row" style="margin-top:6px"><label for="dRap" style="margin:0">Rappel le</label><input type="date" id="dRap" value="${esc(D.rappel||'')}" style="width:auto"><input id="dRapN" placeholder="Note du rappel (ex. relancer la Conservation)" value="${esc(D.rappelNote||'')}" style="flex:1 1 180px"></div>
+  ${D.opposition?`<p class="mut">Fin du délai d'opposition (indicatif) : <b>${esc(fmtD(D.opposition))}</b>. ${D.rappel?'':'<button class="btn sm" id="dRapOpp">Me le rappeler</button>'}</p>`:''}
+  <div class="row" style="margin-top:10px"><button class="btn" id="dClose2" style="margin-inline-start:auto">Fermer</button></div>`;
   $('#formModal').classList.add('open');
   $('#dType').onchange=e=>{D.type=e.target.value;persist();render()};
   $('#dBo').onclick=()=>T.boSearch(D.numero.split('/')[0].trim());
@@ -251,6 +280,13 @@ function render(){const fs=$('#formSheet'),f=S().features.find(x=>x.id===D.featu
     catch(err){T.toast('Import impossible : '+err.message,6000)}};
   fs.querySelectorAll('[data-pdf]').forEach(b=>b.onclick=()=>{D.pdfFait=new Date().toISOString();track('pdf');persist();$('#formModal').classList.remove('open');buildPdf(b.dataset.pdf)});
   $('#dClose').onclick=()=>{persist();$('#formModal').classList.remove('open')};
+  $('#dClose2').onclick=()=>{persist();$('#formModal').classList.remove('open')};
+  $('#dStat').onchange=e=>{D.statut=e.target.value;persist()};
+  $('#dRap').onchange=e=>{D.rappel=e.target.value;persist()};$('#dRapN').onchange=e=>{D.rappelNote=e.target.value;persist()};
+  if($('#dRapOpp'))$('#dRapOpp').onclick=()=>{const d=new Date(D.opposition);d.setDate(d.getDate()-7);D.rappel=d.toISOString().slice(0,10);D.rappelNote='Fin du délai d\'opposition le '+fmtD(D.opposition);persist();render()};
+  fs.querySelectorAll('[data-exp]').forEach(b=>b.onclick=()=>window.TBO_export&&window.TBO_export(b.dataset.exp,f,D));
+  renderHist();
+  if(window.TBO_photos)window.TBO_photos.render(D,persist,f);
   if(window.renderIA)window.renderIA(D,persist);
   if(window.renderOCR&&D.boTexte)window.renderOCR(D,()=>{persist();render()});
   if(window.TBO_afterRender)window.TBO_afterRender(D,f,persist);
@@ -312,12 +348,12 @@ function section(L,f,bo,area){const t=TX[L],ar=L==='ar',p=f?f.props:{},today=new
     <h4>${t.cotes}</h4><table class="dp-t">${pp.sides.map(s=>`<tr><td dir="ltr">${B}${s.a} – ${B}${s.b}</td><td class="num">${s.d.toFixed(2)} m</td></tr>`).join('')}</table></div></div>`}
   const zones=f?Object.entries(f.shares||{}).sort((a,b)=>b[1]-a[1]):[];
   const issues=f?f.issues:[];
-  const have={0:!!p.num_tf,1:!!f&&!p._esquisse,2:!!D.boTexte,3:/bornage/i.test(bo.type||''),4:false,5:false,6:!!p.photo};
+  const have={0:!!p.num_tf,1:!!f&&!p._esquisse,2:!!D.boTexte,3:/bornage/i.test(bo.type||''),4:false,5:false,6:!!p.photo||!!(D.photos&&D.photos.length)};
   const attrs=f&&f.props._attrs?Object.entries(f.props._attrs).filter(([k,v])=>v!==null&&v!==''):[];
   return `<section class="dp" dir="${t.dir}" lang="${L}">
    <div class="dp-head"><div><div class="dp-k">${T.LEGAL.credit[L]}</div><h1>${t.titre}</h1><div class="dp-num">${D.type==='TF'?t.tf:t.req} <b dir="ltr">${esc(D.numero)}</b></div></div><div class="dp-side"><span class="badge">${T.LEGAL.badge[L]}</span><div>${t.etabli} <span dir="ltr">${today}</span></div></div></div>
    <h3>1. ${t.s1}</h3><table class="dp-t">${rows([[t.propriete,v(bo.propriete||p.propriete_dite)],[t.requerant,v(bo.requerant||p.proprietaire)],[t.situation,v(bo.situation||[p.lieu_dit,p.commune].filter(Boolean).join(', '))],[t.consistance,v(bo.consistance||p.occupation)],[t.tf,`<span dir="ltr">${v(bo.titre||p.num_tf)}</span>`],[t.req,`<span dir="ltr">${v(bo.requisition||p.num_requisition)}</span>`]])}</table>
-   <h3>2. ${t.s2}</h3>${D.boTexte||Object.keys(bo).length?`<table class="dp-t">${rows([[t.type,v(ar?TYPE_AR[bo.type]||bo.type:bo.type)],[t.bo,`<span dir="ltr">${v(bo.bo_numero)}</span>`],[t.boDate,`<span dir="ltr">${v(bo.bo_date)}</span>`],[t.page,`<span dir="ltr">${v(bo.bo_page)}</span>`],[t.depot,v(bo.depot)],...(bo.bornage?[[t.bornage,v(bo.bornage)]]:[]),[t.supBO,`<span dir="ltr">${v(bo.superficie_txt)}</span>`],[t.limites,['nord','est','sud','ouest'].map(k=>`<div><b>${t[k]} :</b> ${v(bo[k])}</div>`).join('')],[t.origine,v(bo.origine)],[t.charges,v(bo.charges)]])}</table>
+   <h3>2. ${t.s2}</h3>${D.boTexte||Object.keys(bo).length?`<table class="dp-t">${rows([[t.type,v(ar?TYPE_AR[bo.type]||bo.type:bo.type)],[t.bo,`<span dir="ltr">${v(bo.bo_numero)}</span>`],[t.boDate,`<span dir="ltr">${v(bo.bo_date)}</span>`],[t.page,`<span dir="ltr">${v(bo.bo_page)}</span>`],[t.depot,v(bo.depot)],...(bo.bornage?[[t.bornage,v(bo.bornage)]]:[]),[t.supBO,`<span dir="ltr">${v(bo.superficie_txt)}</span>`],[t.limites,['nord','est','sud','ouest'].map(k=>`<div><b>${t[k]} :</b> ${v(bo[k])}</div>`).join('')],[t.origine,v(bo.origine)],[t.charges,v(bo.charges)]])}</table>${D.historique&&D.historique.length>1?`<h4>${ar?'تاريخ الإعلانات بالجريدة الرسمية':'Historique au Bulletin Officiel'}</h4><table class="dp-t">${D.historique.map(x=>`<tr><td dir="ltr">${esc(x.date)}</td><td>${esc(ar?({'Extrait de réquisition':'خلاصة مطلب التحفيظ','Clôture de bornage':'إعلان عن انتهاء التحديد','Rectificatif':'إصلاح','Avis':'إعلان'}[x.type]||x.type):x.type)}</td><td dir="ltr">${esc(x.source)}${x.page!=null?' p. '+(Number(x.page)+1):''}</td></tr>`).join('')}</table>${D.opposition?`<p class="dp-av" style="margin-top:4px">${ar?'نهاية أجل التعرض (إرشادي): ':'Fin du délai d\'opposition (indicatif) : '}<b dir="ltr">${esc(fmtD(D.opposition))}</b>${ar?' — شهران بعد نشر الإعلان عن انتهاء التحديد (الفصل 24 من ظهير 12 غشت 1913)، يتعين التحقق.':' — deux mois après l\'avis de clôture de bornage (art. 24 du dahir du 12 août 1913), à vérifier.'}</p>`:''}`:''}
      ${D.boTexte?`<div class="dp-quote" dir="auto">${esc(D.ocr?D.ocr.texte_corrige:D.boTexte)}</div>${D.ocr?`<p class="dp-av">${ar?'نص الإعلان بعد تصحيح أخطاء المسح الضوئي (النص الأصلي متاح في ملف PDF للجريدة الرسمية).':'Texte de l\'avis après correction des erreurs de scan (texte original disponible dans le PDF du BO).'}</p>`:''}`:''}`:`<p>${t.boNon}</p>`}
    <h3>3. ${t.s3}</h3>${f?`<table class="dp-t">${attrs.length?`<tr><th>${t.attr}</th><th>${t.val}</th></tr>`+attrs.map(([k,val])=>`<tr><td dir="ltr">${esc(k)}</td><td dir="auto">${esc(val)}</td></tr>`).join(''):rows(Object.entries(p).filter(([k,val])=>val&&k[0]!=='_'&&k!=='photo').map(([k,val])=>[esc(k),esc(val)]))}</table>`:`<p>${t.qfNon}</p>`}
    <h3>4. ${t.s4}</h3><table class="dp-t">${rows([[t.supBO,`<span dir="ltr">${boA?T.haACa(boA)+' ('+Math.round(boA).toLocaleString('fr-FR')+' m²)':t.nonRens}</span>`],[t.supLeve,`<span dir="ltr">${area?T.haACa(area)+' ('+Math.round(area).toLocaleString('fr-FR')+' m²)':t.nonRens}</span>`],[t.ecart,ec?`<span dir="ltr" class="dp-${ecCls}">${ec}</span> · ${t[ecCls]}`:t.nonRens]])}
@@ -326,11 +362,13 @@ function section(L,f,bo,area){const t=TX[L],ar=L==='ar',p=f?f.props:{},today=new
    <h3>6. ${t.s6}</h3>${zones.length?`<table class="dp-t"><tr><th>${t.zone}</th><th class="num">${t.part}</th><th>${t.regl}</th></tr>${zones.map(([z,pc])=>{const r=S().regl[z]||{};return `<tr><td dir="auto"><b>${esc(z)}</b> ${esc(r.libelle||'')}</td><td class="num">${pc} %</td><td dir="auto">${[r.usage,r.hauteur_max!==undefined&&r.hauteur_max!==''?(ar?'العلو الأقصى ':'H max ')+r.hauteur_max+' m':'',r.niveaux_max?(ar?'الطوابق ':'Niveaux ')+r.niveaux_max:'',r.recul].filter(Boolean).map(esc).join(' · ')}</td></tr>`}).join('')}</table>`:`<p>${t.nonRens}</p>`}
    <h3>7. ${t.s7}</h3>${issues.length||ecCls==='bad'?'<ul>'+(ecCls==='bad'?`<li>${t.ecart} ${t.supBO} / ${t.supLeve} : <span dir="ltr">${ec}</span></li>`:'')+issues.map(i=>`<li>${esc(ar?ISSUE_AR[i.msg]||i.msg:i.msg)} <i dir="auto">(${esc(T.refLabel(i.ref))})</i></li>`).join('')+'</ul>':`<p>${t.aucun}</p>`}
    <h3>8. ${t.s8}</h3><table class="dp-t">${t.pieces.map((x,i)=>`<tr><td>${x}</td><td>${have[i]?'☑ '+t.dispo:'☐ '+t.manq}</td></tr>`).join('')}</table>
-   ${p.photo?`<h3>9. ${t.s9}</h3><img src="${esc(p.photo)}" alt="" style="max-width:100%;max-height:320px">`:''}
+   ${PH[L]?`<h3 class="pb">9. ${t.s9}</h3>${PH[L]}`:p.photo?`<h3>9. ${t.s9}</h3><img src="${esc(p.photo)}" alt="" style="max-width:100%;max-height:320px">`:''}
    ${window.iaSection?window.iaSection(L,D):''}
    <p class="dp-av">${t.avert}</p>${T.legalHtml(L)}</section>`}
-function buildPdf(lang){const f0=S().features.find(x=>x.id===D.featureId),f=f0?T.evaluate(f0):null,area=f&&f.geom.type==='Polygon'&&!f.props._esquisse?T.areaM2(f.geom):null,bo=D.bo||{};
-  const parts=lang==='both'?['fr','ar']:[lang];
+let PH={};
+async function buildPdf(lang){const f0=S().features.find(x=>x.id===D.featureId),f=f0?T.evaluate(f0):null,area=f&&f.geom.type==='Polygon'&&!f.props._esquisse?T.areaM2(f.geom):null,bo=D.bo||{};
+  const parts=lang==='both'?['fr','ar']:[lang];PH={};
+  if(window.TBO_photos)for(const L of parts){try{PH[L]=await window.TBO_photos.html(D,L)}catch(e){}}
   $('#note').innerHTML=parts.map(L=>section(L,f,bo,area)).join('');
   $('#noteModal').classList.add('open');document.title=(D.type==='TF'?'TF ':'Req ')+D.numero.replace(/\//g,'-')+' - dossier'}
 document.getElementById('closeNote').addEventListener('click',()=>{document.title='Terrain BO'});

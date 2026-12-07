@@ -139,8 +139,9 @@ const refLabel=id=>{const r=refById(id);return r?r.titre:id};
 
 /* ================= Carte ================= */
 const map=L.map('map',{zoomControl:true}).setView([33.97,-6.85],15);
-const bases={plan:L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:20,maxNativeZoom:19,attribution:'© OpenStreetMap'}),
-  sat:L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',{maxZoom:20,maxNativeZoom:19,attribution:'Esri World Imagery'})};
+const TL=L.tileLayer.cache||L.tileLayer;
+const bases={plan:TL('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:20,maxNativeZoom:19,attribution:'© OpenStreetMap'}),
+  sat:TL('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',{maxZoom:20,maxNativeZoom:19,attribution:'Esri World Imagery'})};
 let base='plan';bases.plan.addTo(map);
 $('#layerBtn').onclick=()=>{map.removeLayer(bases[base]);base=base==='plan'?'sat':'plan';bases[base].addTo(map);$('#layerBtn').textContent='Fond : '+(base==='plan'?'Plan':'Satellite')};
 const zoneLayer=L.geoJSON(null,{style:f=>({color:'#8c1c13',weight:1,dashArray:'4 4',fillOpacity:.08,fillColor:f.properties.zone==='EV'?'#2f7d32':'#8c1c13'}),
@@ -154,9 +155,9 @@ function drawFeatures(){featLayer.clearLayers();S.features.forEach(f=>{const c=C
   l.on('click',e=>{L.DomEvent.stop(e);if(mode)addPt([+e.latlng.lng.toFixed(7),+e.latlng.lat.toFixed(7)]);else openForm(f)});l.bindTooltip(esc(MODELS[f.model]?.nom||f.model));l.addTo(featLayer)})}
 
 /* ================= GPS ================= */
-let gps=null,gpsMarker=null,gpsCircle=null,follow=false;
+let gps=null,gpsMarker=null,gpsCircle=null,follow=false,gpsAvg=null;
 if('geolocation' in navigator){
-  try{navigator.geolocation.watchPosition(p=>{gps=p.coords;const ll=[gps.latitude,gps.longitude];
+  try{navigator.geolocation.watchPosition(p=>{gps=p.coords;if(gpsAvg&&p.timestamp!==gpsAvg.lastT){gpsAvg.lastT=p.timestamp;gpsAvg.s.push({lat:gps.latitude,lng:gps.longitude,acc:Math.max(gps.accuracy||50,1)})}const ll=[gps.latitude,gps.longitude];
     const l=toLambert(gps.longitude,gps.latitude);
     $('#gpsTxt').textContent=`± ${Math.round(gps.accuracy)} m`+(l?` · E ${l.x.toFixed(1)} N ${l.y.toFixed(1)}`:'');
     if(!gpsMarker){gpsMarker=L.circleMarker(ll,{radius:7,color:'#fff',weight:2,fillColor:'#1a73e8',fillOpacity:1}).addTo(map);gpsCircle=L.circle(ll,{radius:gps.accuracy,weight:1,color:'#1a73e8',fillOpacity:.08}).addTo(map);if(!S.features.length)map.setView(ll,17)}
@@ -178,7 +179,22 @@ function drawTmp(){if(tmp)map.removeLayer(tmp);const ll=pts.map(p=>[p[1],p[0]]);
   toast(mode==='Polygon'?(pts.length+' borne(s) placée(s)'+t+(pts.length<3?' · touchez la borne '+(pts.length+1):' · borne suivante, ou « Terminer » si c\'est la dernière')):(pts.length+' sommet(s)'+t),0)}
 function addPt(p){if(!mode)return;if(mode==='Point'){newFeature({type:'Point',coordinates:p});stopMode();return}pts.push(p);drawTmp()}
 map.on('click',e=>addPt([+e.latlng.lng.toFixed(7),+e.latlng.lat.toFixed(7)]));
-$('#gpsAdd').onclick=()=>{if(!mode){toast('Choisissez d\'abord Point, Ligne ou Polygone');return}if(!gps){toast('Position GPS non disponible');return}addPt([+gps.longitude.toFixed(7),+gps.latitude.toFixed(7)])};
+/* Moyenne GPS : on reste sur la borne N secondes, la position retenue est la moyenne pondérée des mesures */
+const gpsDuree=()=>{const v=parseInt(localStorage.getItem('terrain-bo:gpsMoy'));return isNaN(v)?30:v};
+function finGps(){const a=gpsAvg;gpsAvg=null;clearInterval(a.t);$('#gpsAdd').textContent='+ Position GPS';$('#gpsAdd').classList.remove('on');
+  let s=a.s;if(!s.length&&gps)s=[{lat:gps.latitude,lng:gps.longitude,acc:Math.max(gps.accuracy||50,1)}];if(!s.length){toast('Position GPS non disponible');return}
+  let W=0,la=0,ln=0;s.forEach(q=>{const w=1/(q.acc*q.acc);W+=w;la+=q.lat*w;ln+=q.lng*w});la/=W;ln/=W;
+  const mlat=111320,mlng=111320*Math.cos(la*Math.PI/180),sd=s.length>1?Math.sqrt(s.reduce((t,q)=>t+((q.lat-la)*mlat)**2+((q.lng-ln)*mlng)**2,0)/(s.length-1)):0;
+  const prec=Math.max(Math.sqrt(1/W),sd/Math.sqrt(s.length));
+  addPt([+ln.toFixed(7),+la.toFixed(7)]);toast(`Borne ajoutée : ${s.length} mesure(s), précision estimée ± ${prec<10?prec.toFixed(1):Math.round(prec)} m`+(prec>5?' (GPS de téléphone : vérifiez avec le plan)':''),6000)}
+$('#gpsAdd').onclick=()=>{if(!mode){toast('Choisissez d\'abord Point, Ligne ou Polygone');return}
+  if(gpsAvg){finGps();return}
+  if(!gps){toast('Position GPS non disponible');return}
+  const D=gpsDuree();if(!D){addPt([+gps.longitude.toFixed(7),+gps.latitude.toFixed(7)]);return}
+  gpsAvg={s:[],lastT:0,fin:Date.now()+D*1000};$('#gpsAdd').classList.add('on');
+  const tick=()=>{if(!gpsAvg)return;const r=Math.ceil((gpsAvg.fin-Date.now())/1000);if(r<=0){finGps();return}
+    $('#gpsAdd').textContent=`Mesure… ${r} s (toucher pour finir)`;toast(`Restez immobile sur la borne : ${r} s · ${gpsAvg.s.length} mesure(s)`+(gps?` · ± ${Math.round(gps.accuracy)} m`:''),1500)};
+  gpsAvg.t=setInterval(tick,1000);tick()};
 $('#undo').onclick=()=>{if(pts.length){pts.pop();drawTmp()}};
 $('#finish').onclick=()=>{if(mode==='LineString'&&pts.length>=2){newFeature({type:'LineString',coordinates:pts});stopMode()}
   else if(mode==='Polygon'&&pts.length>=3){newFeature({type:'Polygon',coordinates:[[...pts,pts[0]]]});stopMode()}
@@ -208,6 +224,8 @@ $('#enBtn').onclick=()=>{if(!HAS_PROJ){toast('Projection indisponible');return}
    <label for="enZ">Système</label><select id="enZ">${['EPSG:26191','EPSG:26192'].map(z=>`<option value="${z}" ${z===z0?'selected':''}>${lambName(z)}</option>`).join('')}</select>
    <div id="enRows" style="margin-top:10px"></div>
    <div class="row" style="margin-top:6px"><button class="btn" id="enAdd">+ Ajouter une borne</button></div>
+   <label class="btn" style="display:flex;align-items:center;justify-content:center;margin:8px 0 0">📷 Lire un plan de bornage en photo<input type="file" accept="image/*" id="enPhoto" hidden></label>
+   <div class="mut" id="enPhMsg" style="margin-top:4px"></div>
    <details><summary class="mut" style="cursor:pointer;padding:6px 0">Coller une liste (Excel, plan de bornage)</summary>
     <textarea id="enT" style="min-height:110px;font:15px ui-monospace,monospace" placeholder="365337.66 375751.99&#10;365654.82 375747.57"></textarea>
     <button class="btn sm" id="enPaste">Remplir les cases</button></details>
@@ -217,6 +235,15 @@ $('#enBtn').onclick=()=>{if(!HAS_PROJ){toast('Projection indisponible');return}
   $('#formModal').classList.add('open');draw();
   $('#enZ').onchange=draw;
   $('#enAdd').onclick=()=>{rows.push({e:'',n:''});draw();$('#enE'+(rows.length-1)).focus()};
+  $('#enPhoto').onchange=async e=>{const file=e.target.files[0];e.target.value='';if(!file)return;const m=$('#enPhMsg');
+    if(!window.TBO_lirePlan){toast('Agent intelligent indisponible');return}
+    m.textContent='L’agent intelligent lit le plan… (20 à 60 secondes)';
+    try{const d=await window.TBO_lirePlan(file);const L=(d.bornes||[]).filter(b=>b.e>0&&b.n>0);
+      if(!L.length){m.textContent='Aucune borne lisible sur cette photo. '+(d.remarques||'');return}
+      rows=L.map(b=>({e:String(b.e),n:String(b.n)}));S.enDraft=rows;
+      if(d.systeme==='lambert_nord')$('#enZ').value='EPSG:26191';else if(d.systeme==='lambert_sud')$('#enZ').value='EPSG:26192';
+      draw();m.innerHTML='<b>'+L.length+' borne(s) lue(s)</b>, lisibilité '+esc(d.lisibilite)+'. Vérifiez chaque chiffre avec le plan avant de valider.'+(d.remarques?' '+esc(d.remarques):'')}
+    catch(err){m.textContent=err.message}};
   $('#enPaste').onclick=()=>pasteList($('#enT').value,rows.findIndex(r=>r.e===''&&r.n==='')>=0?rows.findIndex(r=>r.e===''&&r.n===''):rows.length);
   $('#enClr').onclick=()=>{rows=[{e:'',n:''},{e:'',n:''},{e:'',n:''},{e:'',n:''}];S.enDraft=rows;draw()};
   $('#enNo').onclick=()=>{save();closeForm()};
@@ -492,7 +519,7 @@ function toGeoJSON(){return {type:'FeatureCollection',features:S.features.map(f=
 function toCSV(){const keys=[...new Set(S.features.flatMap(f=>Object.keys(f.props).filter(k=>k[0]!=='_'&&k!=='photo')))];const q=v=>'"'+String(v??'').replace(/"/g,'""')+'"';
   const rows=S.features.map(f=>{evaluate(f);const c=centroid(f.geom),l=toLambert(c[0],c[1]);return [f.model,f.geom.type,l?l.z:'',l?l.x.toFixed(2):'',l?l.y.toFixed(2):'',c[1].toFixed(7),c[0].toFixed(7),f.geom.type==='Polygon'?areaM2(f.geom).toFixed(1):'',f.zone,f.etat,f.issues.map(i=>i.msg).join(' | '),...keys.map(k=>f.props[k])].map(q).join(';')});
   return '﻿'+['modele','geometrie','projection','E','N','lat','lng','surface_m2','zone','etat','controles',...keys].map(q).join(';')+'\n'+rows.join('\n')}
-function download(name,text,type){try{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([text],{type}));a.download=name;document.body.appendChild(a);a.click();a.remove();toast('Fichier '+name+' téléchargé (si bloqué ici, utilisez « Copier »)')}catch(e){toast('Téléchargement bloqué : utilisez « Copier »')}}
+function download(name,text,type){if(window.TBO_saveFile){window.TBO_saveFile(name,new Blob([text],{type}),{share:!!(window.TBO&&TBO.native)}).catch(e=>toast('Fichier impossible : '+e.message));return}try{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([text],{type}));a.download=name;document.body.appendChild(a);a.click();a.remove();toast('Fichier '+name+' téléchargé (si bloqué ici, utilisez « Copier »)')}catch(e){toast('Téléchargement bloqué : utilisez « Copier »')}}
 function readFile(file,fn){if(!file)return;const r=new FileReader();r.onload=()=>{try{fn(r.result)}catch(e){toast('Fichier non reconnu')}};r.readAsText(file)}
 
 /* ================= API interne pour dossier.js ================= */
@@ -505,5 +532,5 @@ if(S.features.length){try{map.fitBounds(L.featureGroup(featLayer.getLayers()).ge
 else if(!S.zones){S.zones=demoZones([33.97,-6.85]);save();drawZones()}
 if(innerWidth>=1000)setSide(true);
 renderPane();
-if('serviceWorker' in navigator&&location.protocol==='https:'&&!location.hostname.endsWith('claude.ai')){navigator.serviceWorker.register('sw.js').catch(()=>{})}
+if('serviceWorker' in navigator&&location.protocol==='https:'&&!(window.Capacitor&&Capacitor.isNativePlatform&&Capacitor.isNativePlatform())&&!location.hostname.endsWith('claude.ai')){navigator.serviceWorker.register('sw.js').catch(()=>{})}
 }

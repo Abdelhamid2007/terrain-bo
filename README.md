@@ -44,3 +44,12 @@ Sans espace KV, les limites ne valent que par instance du relais : liez-le avant
 npm i playwright
 node tests/lecture-avis.mjs
 ```
+
+## Application Android (APK)
+
+L'APK est construit automatiquement par GitHub Actions (`.github/workflows/android.yml`) à chaque modification de `main`, avec Capacitor 9, puis publié dans la release **apk-latest** :
+https://github.com/Abdelhamid2007/terrain-bo/releases/download/apk-latest/Terrain-BO.apk
+
+Pour que chaque nouvelle version s'installe par-dessus l'ancienne (sans perdre les dossiers), ajoutez une fois deux secrets dans *Settings → Secrets and variables → Actions* : `ANDROID_KEYSTORE_B64` et `ANDROID_KEYSTORE_PASS` (clé de signature gardée hors du dépôt). Sans ces secrets, l'APK est signé avec une clé de test, à usage d'essai.
+
+Construire à la main : Node 24, JDK 21, SDK Android, puis `npm install`, `npm run www`, `npx cap add android`, `npx cap sync android`, `cd android && ./gradlew assembleRelease`.

@@ -4,7 +4,7 @@
 const T=window.TBO,$=s=>document.querySelector(s),esc=T.esc,S=()=>T.S;
 const LS=k=>{try{return localStorage.getItem('terrain-bo:'+k)}catch(e){return null}};
 const LSset=(k,v)=>{try{v===null?localStorage.removeItem('terrain-bo:'+k):localStorage.setItem('terrain-bo:'+k,v)}catch(e){}};
-const VERSION='9 (décembre 2026)';
+const VERSION='11 (décembre 2026)';
 const LANG=LS('lang')==='ar'?'ar':'fr';
 
 /* ---------- Langue (FR / AR) ---------- */
@@ -55,7 +55,7 @@ $('#gModal').addEventListener('click',e=>{if(e.target.id==='gModal')gClose()});
 
 /* ---------- Réseau ---------- */
 function net(){const b=$('#netBar');if(navigator.onLine){if(!b.hidden){b.textContent='Connexion rétablie.';b.className='net ok';setTimeout(()=>b.hidden=true,2500)}}
-  else{b.hidden=false;b.className='net';b.textContent='Pas de connexion Internet : la recherche au BO et Claude sont en pause. Vos dossiers restent enregistrés sur cet appareil.'}}
+  else{b.hidden=false;b.className='net';b.textContent='Pas de connexion Internet : la recherche au BO et l’agent intelligent sont en pause. Vos dossiers restent enregistrés sur cet appareil.'}}
 addEventListener('online',net);addEventListener('offline',net);if(!navigator.onLine)net();
 
 /* ---------- Glossaire ---------- */
@@ -71,7 +71,7 @@ const GL=[
  ['consistance',/consistance/i,'Consistance','Ce qu\'il y a sur le terrain : terrain nu, construction, plantations…'],
  ['surface',/\bha\b.*\ba\b.*\bca\b|superficie/i,'ha a ca','Hectares, ares, centiares. 1 ha = 10 000 m², 1 a = 100 m², 1 ca = 1 m².'],
  ['conservation',/conservation fonci[èe]re/i,'Conservation foncière','Service de l\'ANCFCC qui tient le registre des propriétés d\'une région et délivre les certificats.'],
- ['claude',/\bclaude\b/i,'Claude','Intelligence artificielle d\'Anthropic. Elle corrige le texte de l\'avis et rédige la fiche terrain. Son texte est à relire.'],
+ ['agent',/agent intelligent/i,'Agent intelligent','Intelligence artificielle intégrée à l\'application. Elle lit les plans de bornage en photo, corrige le texte de l\'avis et rédige la fiche terrain. Son travail est à relire.'],
  ['region',/r[ée]gions?/i,'Région','Choisir la région réduit les résultats : un même numéro existe dans plusieurs villes du Maroc.']];
 function glossify(root){if(!root)return;const used=new Set();
   root.querySelectorAll('h3,label,summary').forEach(el=>{if(el.dataset.gld||el.closest(SKIP))return;el.dataset.gld=1;
@@ -92,7 +92,7 @@ window.TBO_afterRender=(D,f,persist)=>{const fs=$('#formSheet'),h2=fs.querySelec
     :cur===1?'<b>Étape suivante :</b> choisissez l\'avis du Bulletin Officiel ci-dessous (ou collez son texte).'
     :cur===2?'<b>Étape suivante :</b> saisissez les bornes du terrain. <button class="btn sm pri" type="button" data-nx="en">Saisir les bornes E/N</button>'
     :cur===3?'<b>Étape suivante :</b> créez le dossier PDF. <button class="btn sm pri" type="button" data-nx="pdf">Créer le PDF (français + arabe)</button>'
-    :'<b>Dossier complet.</b> Vous pouvez refaire le PDF, ou demander la fiche terrain à Claude.';
+    :'<b>Dossier complet.</b> Vous pouvez refaire le PDF, ou demander la fiche terrain à l’agent intelligent.';
   h2.insertAdjacentHTML('afterend',`<div class="steps">${STEPS.map((s,i)=>`<button type="button" class="st${st[i]?' done':''}${i===cur?' cur':''}" data-step="${i}" aria-current="${i===cur?'step':'false'}"><span>${st[i]?'✓':i+1}</span>${s}</button>`).join('')}</div>
     <div class="pbar" role="progressbar" aria-valuemin="0" aria-valuemax="4" aria-valuenow="${n}"><i style="width:${n*25}%"></i></div><p class="next">${next}</p>`);
   const h3=[...fs.querySelectorAll('h3')];
@@ -114,7 +114,7 @@ const TUTO=[
  ['q','1. Chercher','Tapez le numéro du titre foncier ou de la réquisition (par exemple 16360), ou le nom du propriétaire. Choisissez la région pour réduire les résultats.'],
  ['a','2. Choisir l\'avis','L\'application trouve l\'avis publié au Bulletin Officiel et lit le propriétaire, la superficie et les limites. Vérifiez ces informations.'],
  ['b','3. Bornes','Tapez les coordonnées E et N de chaque borne (B1, B2…), ou marchez sur le terrain avec le GPS du téléphone.'],
- ['p','4. PDF','Obtenez le dossier en français et en arabe, avec le plan du terrain. Claude peut aussi rédiger la fiche terrain.']];
+ ['p','4. PDF','Obtenez le dossier en français et en arabe, avec le plan du terrain. L’agent intelligent peut aussi rédiger la fiche terrain.']];
 let ti=0;
 function tuto(i=0){ti=i;const [ic,t,x]=TUTO[i],last=i===TUTO.length-1,el=$('#tuto');el.hidden=false;
   el.innerHTML=`<div class="tuto-c" role="dialog" aria-modal="true" aria-labelledby="tutoT"><div class="tuto-i">${ICON[ic]}</div><h2 id="tutoT" class="tuto-t">${esc(t)}</h2><p>${esc(x)}</p>
@@ -131,14 +131,17 @@ document.addEventListener('keydown',e=>{if(e.key==='Escape'){if(!$('#tuto').hidd
 
 /* ---------- Sauvegarde ---------- */
 const nDossiers=()=>Object.keys(S().dossiers||{}).length,nTerrains=()=>(S().features||[]).length;
-function sauver(){const d=new Date().toISOString().slice(0,10),data=JSON.stringify({app:'terrain-bo',version:1,date:new Date().toISOString(),etat:S()});
-  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([data],{type:'application/json'}));a.download=`terrain-bo-sauvegarde-${d}.json`;document.body.appendChild(a);a.click();a.remove();
-  LSset('derniereSauvegarde',String(Date.now()));track('export');T.toast('Sauvegarde téléchargée : gardez ce fichier (Drive, WhatsApp à vous-même, clé USB…).',6000)}
+async function sauver(){const d=new Date().toISOString().slice(0,10);let photos={};try{if(window.TBO_photos)photos=await TBO_photos.all()}catch(e){}
+  const data=JSON.stringify({app:'terrain-bo',version:2,date:new Date().toISOString(),etat:S(),photos});const name=`terrain-bo-sauvegarde-${d}.json`,blob=new Blob([data],{type:'application/json'});
+  if(window.TBO_saveFile){try{await TBO_saveFile(name,blob,{share:!!T.native,title:'Sauvegarde Terrain BO'})}catch(e){T.toast('Sauvegarde impossible : '+e.message,6000);return}}
+  else{const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;document.body.appendChild(a);a.click();a.remove()}
+  LSset('derniereSauvegarde',String(Date.now()));track('export');T.toast('Sauvegarde prête : gardez ce fichier (Drive, WhatsApp à vous-même, clé USB…).',6000)}
 function restaurer(file){if(!file)return;const r=new FileReader();r.onload=()=>{let o;try{o=JSON.parse(r.result)}catch(e){T.toast('Ce fichier n\'est pas une sauvegarde Terrain BO.',6000);return}
   const src=o&&o.etat?o.etat:o;if(!src||!Array.isArray(src.features)){T.toast('Ce fichier n\'est pas une sauvegarde Terrain BO.',6000);return}
   const st=S();let nf=0,nd=0;const ids=new Map(st.features.map((f,i)=>[f.id,i]));
   for(const f of src.features){if(!f||!f.id||!f.geom)continue;if(ids.has(f.id))st.features[ids.get(f.id)]=f;else st.features.push(f);nf++}
   st.dossiers=st.dossiers||{};for(const [k,d] of Object.entries(src.dossiers||{})){st.dossiers[k]=d;nd++}
+  if(o.photos&&window.TBO_photos)for(const [k,v] of Object.entries(o.photos))TBO_photos.put(k,v).catch(()=>{});
   T.save();T.toast(`Sauvegarde restaurée : ${nd} dossier(s) et ${nf} terrain(s).`,5000);setTimeout(()=>location.reload(),1200)};r.readAsText(file)}
 try{navigator.storage&&navigator.storage.persist&&navigator.storage.persist()}catch(e){}
 setTimeout(()=>{const last=+LS('derniereSauvegarde')||0,today=new Date().toDateString();
@@ -152,28 +155,28 @@ function openHelp(){const last=+LS('derniereSauvegarde')||0;
   <h3>Mes dossiers</h3>
   <p class="mut">${nDossiers()} dossier(s) et ${nTerrains()} terrain(s) sont enregistrés sur cet appareil seulement. ${last?'Dernière sauvegarde : '+new Date(last).toLocaleDateString('fr-FR')+'.':'Aucune sauvegarde pour l\'instant.'}</p>
   <div class="row"><button class="btn pri" id="hSave">Sauvegarder mes dossiers</button><label class="btn" style="display:inline-flex;align-items:center;margin:0">Restaurer une sauvegarde<input type="file" accept=".json,application/json" id="hRest" hidden></label></div>
-  <p class="mut">La restauration ajoute les dossiers du fichier à ceux de l'appareil, sans rien effacer.</p>
+  <p class="mut">La restauration ajoute les dossiers du fichier à ceux de l'appareil, sans rien effacer. Les photos sont comprises dans la sauvegarde.</p><div id="hDos"></div>
   <h3>Langue</h3><div class="row"><button class="btn${LANG==='fr'?' pri':''}" id="hFr" data-noi18n>Français</button><button class="btn${LANG==='ar'?' pri':''}" id="hAr" data-noi18n>العربية</button></div>
   <h3>Mots du métier</h3><dl class="gloss">${GL.map(g=>`<dt>${esc(g[2])}</dt><dd>${esc(g[3])}</dd>`).join('')}</dl>
   <h3>Réglages</h3>
   <label class="chk"><input type="checkbox" id="hExp" ${expert()?'checked':''}> Mode expert : afficher tous les outils (points, lignes, zonage, règles)</label>
-  <label class="chk"><input type="checkbox" id="hStat" ${LS('nostats')==='1'?'':'checked'}> Aider à améliorer l'application (statistiques anonymes, sans nom ni numéro)</label>
+  <label class="chk"><input type="checkbox" id="hStat" ${LS('nostats')==='1'?'':'checked'}> Aider à améliorer l'application (statistiques anonymes, sans nom ni numéro)</label><div id="hPlus"></div>
   <div class="row" style="margin-top:14px"><button class="btn" id="hAbout">À propos et mentions légales</button><button class="btn" id="hClose" style="margin-inline-start:auto">Fermer</button></div>`);
   $('#hTuto').onclick=()=>{gClose();tuto(0)};$('#hEssai').onclick=()=>{gClose();$('#demoBtn').click()};
   $('#hSave').onclick=sauver;$('#hRest').onchange=e=>restaurer(e.target.files[0]);
   $('#hFr').onclick=()=>LANG!=='fr'&&setLang('fr');$('#hAr').onclick=()=>LANG!=='ar'&&setLang('ar');
   $('#hExp').onchange=e=>{LSset('expert',e.target.checked?'1':null);document.body.classList.toggle('simple',!e.target.checked)};
   $('#hStat').onchange=e=>LSset('nostats',e.target.checked?null:'1');
-  $('#hAbout').onclick=openAbout;$('#hClose').onclick=gClose}
+  $('#hAbout').onclick=openAbout;$('#hClose').onclick=gClose;window.TBO_helpPlus&&TBO_helpPlus()}
 T.openHelp=openHelp;
 
 /* ---------- À propos ---------- */
 function openAbout(){gOpen(`<div class="about-h"><img src="icon.svg" alt="" width="64" height="64"><div><h2 style="margin:0">Terrain BO</h2><div class="mut">Version ${VERSION}</div></div></div>
   <p><b>${esc(T.LEGAL.credit[LANG])}</b></p>
   <p>Terrain BO aide à préparer le dossier d'un terrain au Maroc : il retrouve l'avis publié au Bulletin Officiel, lit ses informations, place les bornes et produit un dossier PDF en français et en arabe, avec un plan.</p>
-  <h3>Sources</h3><ul><li>Bulletin Officiel du Royaume du Maroc, via son moteur de recherche public bo.ai.mmsp.gov.ma.</li><li>Fonds de carte : OpenStreetMap et ses contributeurs, et Esri pour l'image satellite.</li><li>Fiche terrain et correction de texte : Claude (Anthropic), sur demande de l'utilisateur.</li></ul>
+  <h3>Sources</h3><ul><li>Bulletin Officiel du Royaume du Maroc, via son moteur de recherche public bo.ai.mmsp.gov.ma.</li><li>Fonds de carte : OpenStreetMap et ses contributeurs, et Esri pour l'image satellite.</li><li>Fiche terrain, lecture des plans et correction de texte : agent intelligent fourni par Anthropic, sur demande de l'utilisateur.</li></ul>
   <h3>Confidentialité</h3><ul><li>Vos dossiers, bornes et photos restent sur votre appareil. Ils ne sont envoyés à personne.</li>
-   <li>Quand vous demandez une fiche à Claude, le texte de l'avis et les bornes de ce dossier sont envoyés à Anthropic pour la rédiger.</li>
+   <li>Quand vous faites appel à l’agent intelligent, le texte de l'avis et les bornes de ce dossier sont envoyés à Anthropic pour la rédiger.</li>
    <li>Les statistiques anonymes comptent seulement le nombre d'actions par jour (recherches, PDF…), sans nom, numéro ni adresse. Vous pouvez les couper dans l'Aide.</li></ul>
   <h3>Mentions légales</h3>${T.legalHtml('fr')}${T.legalHtml('ar')}
   <div class="row" style="margin-top:14px"><button class="btn" id="abBack">Retour à l'aide</button><button class="btn" id="abClose" style="margin-inline-start:auto">Fermer</button></div>`);

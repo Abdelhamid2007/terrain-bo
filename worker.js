@@ -1,23 +1,23 @@
 // Relais Cloudflare Worker pour Terrain BO
 // 1. Bulletin Officiel : le site bo.ai.mmsp.gov.ma refuse les appels JSON venant d'un autre site (CORS).
 //    Le relais transmet seulement la recherche et le lien PDF.
-// 2. Claude : la clé API reste ici (secret ANTHROPIC_API_KEY), jamais dans le navigateur des clients.
-//    Seules deux tâches sont permises (fiche terrain, correction d'avis), avec leurs consignes
+// 2. Agent intelligent (Claude, Anthropic) : la clé API reste ici (secret ANTHROPIC_API_KEY), jamais dans le navigateur des clients.
+//    Seules trois tâches sont permises (fiche terrain, correction d'avis, lecture d'un plan de bornage en photo), avec leurs consignes
 //    lues dans prompts.json du site : un client ne peut pas s'en servir pour autre chose.
 //    Limites par jour : LIMITE_IP par adresse, LIMITE_JOUR pour tout le monde.
 // 3. Statistiques anonymes : compteurs par jour et par type d'action, sans adresse ni identifiant.
 //
 // Réglages (Workers > terrain-bo > Settings) :
 //   Secret   ANTHROPIC_API_KEY  = votre clé sk-ant-…
-//   Variable LIMITE_IP          = 15   (demandes Claude par adresse et par jour)
-//   Variable LIMITE_JOUR        = 200  (demandes Claude par jour pour tous)
+//   Variable LIMITE_IP          = 15   (demandes à l’agent par adresse et par jour)
+//   Variable LIMITE_JOUR        = 200  (demandes à l’agent par jour pour tous)
 //   Variable STATS_CODE         = un mot de passe pour lire /stats
 //   Liaison KV  TBO             = un espace KV (compteurs et limites)
 
 const BO = 'https://bo.ai.mmsp.gov.ma';
 const SITE = 'https://abdelhamid2007.github.io';
 const PROMPTS_URL = SITE + '/terrain-bo/prompts.json';
-const ALLOWED_ORIGINS = [SITE];
+const ALLOWED_ORIGINS = [SITE, 'https://localhost', 'capacitor://localhost', 'http://localhost']; // site + application Android/iOS
 const EVENTS = ['ouverture', 'recherche_num', 'recherche_nom', 'avis_importe', 'avis_absent', 'bornes', 'pdf', 'ia_fiche', 'ia_ocr', 'essai', 'tuto', 'export', 'erreur_bo', 'erreur_ia', 'langue_ar'];
 
 const day = () => new Date().toISOString().slice(0, 10);
@@ -43,17 +43,24 @@ async function sha(s) {
 }
 
 async function claude(request, env, cors) {
-  if (!env.ANTHROPIC_API_KEY) return json({ error: 'Claude n\'est pas activé sur ce relais.', code: 'off' }, 503, cors);
+  if (!env.ANTHROPIC_API_KEY) return json({ error: 'L’agent intelligent n\'est pas activé sur ce relais.', code: 'off' }, 503, cors);
   let body; try { body = await request.json(); } catch { return json({ error: 'Demande illisible', code: 'bad' }, 400, cors); }
   const task = body && body.task, content = String(body && body.content || '');
-  if (!['fiche', 'ocr'].includes(task) || !content || content.length > 40000) return json({ error: 'Demande refusée', code: 'bad' }, 400, cors);
+  if (!['fiche', 'ocr', 'bornes'].includes(task) || !content || content.length > 40000) return json({ error: 'Demande refusée', code: 'bad' }, 400, cors);
+  let image = null;
+  if (task === 'bornes') {
+    const im = body.image || {};
+    if (!['image/jpeg', 'image/png', 'image/webp'].includes(im.media_type) || typeof im.data !== 'string' || im.data.length > 7000000 || !/^[A-Za-z0-9+/=]+$/.test(im.data.slice(0, 200)))
+      return json({ error: 'Photo refusée (format JPEG, PNG ou WebP, 5 Mo au plus).', code: 'bad' }, 400, cors);
+    image = { type: 'image', source: { type: 'base64', media_type: im.media_type, data: im.data } };
+  }
 
   const ip = request.headers.get('CF-Connecting-IP') || 'inconnu', d = day();
   const limIp = parseInt(env.LIMITE_IP) || 15, limJour = parseInt(env.LIMITE_JOUR) || 200;
   const ipKey = 'lim:' + d + ':' + (await sha(ip)), allKey = 'lim:' + d + ':tous';
   const nIp = await peek(env, ipKey), nAll = await peek(env, allKey);
-  if (nIp >= limIp) return json({ error: `Limite atteinte : ${limIp} demandes à Claude par jour. Réessayez demain.`, code: 'quota' }, 429, cors);
-  if (nAll >= limJour) return json({ error: 'Le service Claude a atteint sa limite du jour. Réessayez demain.', code: 'quota' }, 429, cors);
+  if (nIp >= limIp) return json({ error: `Limite atteinte : ${limIp} demandes à l’agent intelligent par jour. Réessayez demain.`, code: 'quota' }, 429, cors);
+  if (nAll >= limJour) return json({ error: 'Le service de l’agent intelligent a atteint sa limite du jour. Réessayez demain.', code: 'quota' }, 429, cors);
 
   let P; try { P = await prompts(); } catch { return json({ error: 'Consignes indisponibles, réessayez.', code: 'net' }, 502, cors); }
   const t = P[task];
@@ -64,17 +71,17 @@ async function claude(request, env, cors) {
       headers: { 'Content-Type': 'application/json', 'x-api-key': env.ANTHROPIC_API_KEY, 'anthropic-version': '2026-10-21', 'anthropic-beta': 'server-side-fallback-2026-07-01' },
       body: JSON.stringify({ model: P.model, max_tokens: t.max_tokens, fallbacks: 'default', system: t.system,
         output_config: { effort: t.effort, format: { type: 'json_schema', schema: t.schema } },
-        messages: [{ role: 'user', content }] }),
+        messages: [{ role: 'user', content: image ? [image, { type: 'text', text: content }] : content }] }),
     });
-  } catch { return json({ error: 'Claude ne répond pas, réessayez.', code: 'net' }, 502, cors); }
+  } catch { return json({ error: 'L’agent intelligent ne répond pas, réessayez.', code: 'net' }, 502, cors); }
   if (!r.ok) {
     const code = r.status === 429 || r.status === 529 || r.status >= 500 ? 'busy' : r.status === 401 || r.status === 403 ? 'key' : 'api';
-    const msg = code === 'busy' ? 'Claude est très sollicité : réessayez dans une minute.' : code === 'key' ? 'La clé Claude du relais est refusée : le propriétaire doit la vérifier.' : 'Claude a refusé la demande (' + r.status + ').';
+    const msg = code === 'busy' ? 'L’agent intelligent est très sollicité : réessayez dans une minute.' : code === 'key' ? 'La clé Anthropic du relais est refusée : le propriétaire doit la vérifier.' : 'L’agent intelligent a refusé la demande (' + r.status + ').';
     await incr(env, 'stat:' + d + ':erreur_ia', 90 * 86400);
     return json({ error: msg, code }, 502, cors);
   }
   const m = await r.json();
-  if (m.stop_reason === 'refusal') return json({ error: 'Claude a refusé de traiter ce dossier.', code: 'refus' }, 422, cors);
+  if (m.stop_reason === 'refusal') return json({ error: 'L’agent intelligent a refusé de traiter ce dossier.', code: 'refus' }, 422, cors);
   if (m.stop_reason === 'max_tokens') return json({ error: 'Réponse trop longue, réessayez.', code: 'long' }, 502, cors);
   let data; try { data = JSON.parse(m.content.filter(b => b.type === 'text').map(b => b.text).join('')); } catch { return json({ error: 'Réponse illisible, réessayez.', code: 'api' }, 502, cors); }
   await incr(env, ipKey); await incr(env, allKey);

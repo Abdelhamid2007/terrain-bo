@@ -1,0 +1,20 @@
+{
+  "name": "terrain-bo",
+  "version": "11.0.0",
+  "private": true,
+  "description": "Terrain BO : dossier foncier depuis le Bulletin Officiel (application Android via Capacitor)",
+  "scripts": {
+    "www": "bash scripts/www.sh",
+    "android": "bash scripts/www.sh && npx cap sync android"
+  },
+  "dependencies": {
+    "@capacitor/android": "^9.1.0",
+    "@capacitor/core": "^9.1.0",
+    "@capacitor/filesystem": "^9.0.0",
+    "@capacitor/share": "^9.0.2",
+    "@capgo/capacitor-native-biometric": "^9.0.0"
+  },
+  "devDependencies": {
+    "@capacitor/cli": "^9.1.0"
+  }
+}
