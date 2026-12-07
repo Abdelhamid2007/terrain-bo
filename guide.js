@@ -4,7 +4,7 @@
 const T=window.TBO,$=s=>document.querySelector(s),esc=T.esc,S=()=>T.S;
 const LS=k=>{try{return localStorage.getItem('terrain-bo:'+k)}catch(e){return null}};
 const LSset=(k,v)=>{try{v===null?localStorage.removeItem('terrain-bo:'+k):localStorage.setItem('terrain-bo:'+k,v)}catch(e){}};
-const VERSION='12 (décembre 2026)';
+const VERSION='13 (décembre 2026)';
 const LANG=LS('lang')==='ar'?'ar':'fr';
 
 /* ---------- Langue (FR / AR) ---------- */

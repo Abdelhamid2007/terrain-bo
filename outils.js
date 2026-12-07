@@ -24,12 +24,16 @@ const loadJs=src=>new Promise((ok,ko)=>{const s=document.createElement('script')
 let libs=null;
 const loadPdf=()=>libs||(libs=Promise.all([window.html2canvas||loadJs('lib/html2canvas.min.js'),window.jspdf||loadJs('lib/jspdf.umd.min.js')]).catch(e=>{libs=null;throw e}));
 /* Rendu de l'aperçu en image, puis découpe en pages A4 aux limites des lignes, titres et blocs (jamais au milieu du plan) */
-async function pdfBlob(){await loadPdf();const orig=$('#note'),wrap=document.createElement('div');
-  wrap.style.cssText='position:absolute;left:0;top:0;width:760px;z-index:-1;pointer-events:none';
-  const c=orig.cloneNode(true);c.classList.add('topdf');orig.id='note-orig';wrap.appendChild(c);document.body.appendChild(wrap);
+const PFMT={A4:[210,297],A3:[297,420],A5:[148,210],Letter:[215.9,279.4],Legal:[215.9,355.6]};
+const fmtDoc=()=>{const v=(localStorage.getItem('terrain-bo:pdfFmt')||'A4-portrait').split('-');let [w,h]=PFMT[v[0]]||PFMT.A4;if(v[1]==='paysage')[w,h]=[h,w];return {w,h,nom:v[0],or:v[1]||'portrait'}};
+function pageCss(){const f=fmtDoc();let st=document.getElementById('pageSize');if(!st){st=document.createElement('style');st.id='pageSize';document.head.appendChild(st)}
+  st.textContent=`@page{size:${f.w}mm ${f.h}mm;margin:10mm}`}
+async function pdfBlob(){await loadPdf();const orig=$('#note'),wrap=document.createElement('div'),FM=fmtDoc(),WPX=Math.round((FM.w-20)*4);
+  wrap.style.cssText='position:absolute;left:0;top:0;width:'+WPX+'px;z-index:-1;pointer-events:none';
+  const c=orig.cloneNode(true);c.classList.add('topdf');c.style.setProperty('width',WPX+'px','important');c.style.setProperty('--planmax',Math.round((FM.h-20)*4*.62)+'px');orig.id='note-orig';wrap.appendChild(c);document.body.appendChild(wrap);
   try{if(document.fonts&&document.fonts.ready)await document.fonts.ready;
     const W=c.offsetWidth,H=c.scrollHeight,t0=c.getBoundingClientRect().top,rel=e=>Math.round(e.getBoundingClientRect().top-t0);
-    const MX=10,MY=10,PW=210-2*MX,PH=297-2*MY,pageH=Math.floor(W*PH/PW);
+    const MX=10,MY=10,PW=FM.w-2*MX,PH=FM.h-2*MY,pageH=Math.floor(W*PH/PW);
     const forced=[...c.querySelectorAll('.dp + .dp, .dp h3.pb')].map(rel).filter(y=>y>0).sort((a,b)=>a-b);
     const cands=[...new Set([...c.querySelectorAll('h1,h2,h3,h4,p,tr,li,figure,table,.dp-plan,.dp-esq,.legal,.credit,.dp>div,.dp-ph,.frise li')].map(rel))].filter(y=>y>0).sort((a,b)=>a-b);
     const heads=[...c.querySelectorAll('h2,h3,h4,.dp-t tr:first-child')].map(rel);
@@ -38,19 +42,21 @@ async function pdfBlob(){await loadPdf();const orig=$('#note'),wrap=document.cre
     while(y<H-4){let end=Math.min(y+pageH,H);const f=forced.find(v=>v>y+5&&v<end);
       if(f)end=f;else if(end<H){const k=cands.filter(v=>v>y+pageH*.35&&v<=end&&ok(v)).pop();if(k)end=k}
       pages.push([y,end]);y=end}
-    const cv=await window.html2canvas(c,{scale:2,useCORS:true,backgroundColor:'#ffffff',logging:false,windowWidth:Math.max(820,W+40),width:W,height:H,scrollX:0,scrollY:0});
-    const k=cv.width/W,pdf=new window.jspdf.jsPDF({unit:'mm',format:'a4',orientation:'portrait',compress:true});
+    const cv=await window.html2canvas(c,{scale:2,useCORS:true,backgroundColor:'#ffffff',logging:false,windowWidth:Math.max(820,W+60),width:W,height:H,scrollX:0,scrollY:0});
+    const k=cv.width/W,pdf=new window.jspdf.jsPDF({unit:'mm',format:[FM.w,FM.h],orientation:FM.w>FM.h?'landscape':'portrait',compress:true});
     pages.forEach(([a,b],i)=>{const sc=document.createElement('canvas');sc.width=cv.width;sc.height=Math.max(1,Math.round((b-a)*k));
       const g=sc.getContext('2d');g.fillStyle='#fff';g.fillRect(0,0,sc.width,sc.height);g.drawImage(cv,0,Math.round(a*k),cv.width,sc.height,0,0,sc.width,sc.height);
       if(i)pdf.addPage();pdf.addImage(sc.toDataURL('image/jpeg',.9),'JPEG',MX,MY,PW,(b-a)*PW/W);
-      pdf.setFontSize(7);pdf.setTextColor(120);pdf.text((i+1)+' / '+pages.length,210-MX,297-4,{align:'right'})});
+      pdf.setFontSize(7);pdf.setTextColor(120);pdf.text((i+1)+' / '+pages.length,FM.w-MX,FM.h-4,{align:'right'})});
     return pdf.output('blob')}
   finally{wrap.remove();orig.id='note'}}
 const pdfName=()=>(document.title||'terrain-bo').replace(/[^\w\-]+/g,'-').replace(/-+/g,'-')+'.pdf';
 async function pdfAction(share){const b=share?$('#sharePdf'):$('#savePdf'),txt=b.textContent;b.disabled=true;b.textContent='Création du PDF…';
   try{const blob=await pdfBlob();await saveFile(pdfName(),blob,{share,title:document.title});T.track&&T.track('export')}
   catch(e){T.toast('PDF impossible : '+e.message,6000)}finally{b.disabled=false;b.textContent=txt}}
-$('#printNote').insertAdjacentHTML('beforebegin','<button class="btn pri" id="savePdf">Enregistrer le PDF</button><button class="btn" id="sharePdf">Partager</button>');
+$('#printNote').insertAdjacentHTML('beforebegin','<select id="pdfFmt" aria-label="Format de la page" style="width:auto">'+[['A4-portrait','A4 portrait'],['A4-paysage','A4 paysage'],['A3-portrait','A3 portrait'],['A3-paysage','A3 paysage'],['A5-portrait','A5 portrait'],['Letter-portrait','Letter (US)'],['Legal-portrait','Legal (US)']].map(([v,l])=>'<option value="'+v+'">'+l+'</option>').join('')+'</select><button class="btn pri" id="savePdf">Enregistrer le PDF</button><button class="btn" id="sharePdf">Partager</button>');
+$('#pdfFmt').value=localStorage.getItem('terrain-bo:pdfFmt')||'A4-portrait';pageCss();
+$('#pdfFmt').onchange=e=>{localStorage.setItem('terrain-bo:pdfFmt',e.target.value);pageCss();T.toast('Format du dossier : '+e.target.selectedOptions[0].textContent+'. Pour le plan à l’échelle en grand format (jusqu’à A0), utilisez « Plan à l’échelle » dans le dossier.',6000)};
 $('#printNote').classList.remove('pri');$('#printNote').textContent='Imprimer';
 $('#savePdf').onclick=()=>pdfAction(false);$('#sharePdf').onclick=()=>pdfAction(true);
 window.TBO_pdfBlob=pdfBlob;

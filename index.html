@@ -137,9 +137,9 @@ body.ar,body.ar .btn,body.ar button,body.ar input,body.ar select{font-family:"No
 .frise{list-style:none;margin:6px 0;padding:0 0 0 14px;border-inline-start:2px solid var(--line)}.frise li{position:relative;margin:6px 0;font-size:14px}.frise li::before{content:"";position:absolute;inset-inline-start:-20px;top:6px;width:10px;height:10px;border-radius:50%;background:var(--line)}.frise li.cur::before{background:var(--acc2)}
 .phs{display:grid;gap:8px;margin-top:6px}.ph{display:flex;gap:10px;align-items:flex-start}.phs .ph img{width:96px;height:96px;object-fit:cover;border-radius:6px;border:1px solid var(--line)}
 .dp-ph{display:grid;grid-template-columns:1fr 1fr;gap:10px}.dp-ph figure{margin:0;display:block}.dp-ph img{width:100%;max-height:230px;object-fit:cover;border:1px solid #999}.dp-ph figcaption{font-size:11px;color:#333;margin-top:3px}
-.topdf .dp-plan,.topdf .plan{grid-template-columns:minmax(0,1fr)!important}.topdf .dp-plan svg,.topdf .plan svg{width:100%;height:auto;max-height:560px}
+.topdf .dp-plan,.topdf .plan{grid-template-columns:minmax(0,1fr)!important}.topdf .dp-plan svg,.topdf .plan svg{width:100%;height:auto;max-height:var(--planmax,560px)}
 .topdf *{letter-spacing:0!important}
-.topdf{width:760px!important;max-width:none!important;padding:16px!important;box-sizing:border-box}
+.topdf{max-width:none!important;padding:16px!important;box-sizing:border-box}
 .btn.danger{background:var(--bad);border-color:var(--bad);color:#fff}.btn.danger:disabled{opacity:.45}
 .lnk{background:none;border:0;padding:0;color:var(--acc2);text-decoration:underline;font:inherit;cursor:pointer;text-align:start}
 html.locked body>*:not(#lock){visibility:hidden!important}
@@ -206,17 +206,18 @@ table.mini{width:100%;border-collapse:collapse;margin:6px 0;font-size:14px}table
 <script src="lib/leaflet.min.js"></script>
 <script src="lib/proj4.js"></script>
 <script src="lib/sql-wasm.js"></script>
-<script src="carte.js?v=12"></script>
-<script src="app.js?v=12"></script>
-<script src="dossier.js?v=12"></script>
-<script src="ai.js?v=12"></script>
-<script src="i18n-ar.js?v=12"></script>
-<script src="esquisse.js?v=12"></script>
-<script src="guide.js?v=12"></script>
-<script src="outils.js?v=12"></script>
-<script src="mobile.js?v=12"></script>
+<script src="carte.js?v=13"></script>
+<script src="app.js?v=13"></script>
+<script src="dossier.js?v=13"></script>
+<script src="ai.js?v=13"></script>
+<script src="i18n-ar.js?v=13"></script>
+<script src="esquisse.js?v=13"></script>
+<script src="guide.js?v=13"></script>
+<script src="outils.js?v=13"></script>
+<script src="mobile.js?v=13"></script>
 <script src="lib/qrcode.js"></script>
-<script src="terrain.js?v=12"></script>
-<script src="sync.js?v=12"></script>
+<script src="terrain.js?v=13"></script>
+<script src="sync.js?v=13"></script>
+<script src="planpdf.js?v=13"></script>
 </body>
 </html>

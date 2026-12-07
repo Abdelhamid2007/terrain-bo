@@ -240,10 +240,10 @@ function render(){const fs=$('#formSheet'),f=S().features.find(x=>x.id===D.featu
   <div id="dFields">${BO_FIELDS.map(([k,l])=>`<label for="bo_${k}">${esc(l)}</label><input id="bo_${k}" data-bo="${k}" value="${esc(bo[k]||'')}">`).join('')}</div></details>
   <h3>2. Terrain (QField)</h3>
   ${f&&f.props._esquisse?`<div class="card esq-card"><b>Esquisse indicative placée (non bornée)</b><div class="mut">Surface déclarée placée à la main : position, forme et orientation estimées. Elle sera marquée « sans valeur » dans le PDF. Remplacez-la par les vraies bornes dès que possible.</div>
-     <div class="row" style="margin-top:6px"><button class="btn sm" id="dEsq">Modifier l'esquisse</button><button class="btn sm" id="dGo">Voir sur la carte</button></div>
+     <div class="row" style="margin-top:6px"><button class="btn sm" id="dEsq">Modifier l'esquisse</button><button class="btn sm" id="dGo">Voir sur la carte</button><button class="btn sm" id="dPlanE">Plan à l’échelle (PDF)</button></div>
      <div style="display:grid;gap:8px;margin-top:8px"><button class="btn pri" data-get="en">Taper les vraies bornes E/N</button><button class="btn" data-get="gps">Marcher sur les bornes (GPS)</button></div></div>`
    :f?`<div class="card"><b>Parcelle trouvée</b>${f.props._source?' · fichier QField, couche '+esc(f.props._couche):' · saisie dans l\'app'}<div class="mut">Surface levée : ${esc(T.haACa(area))}${boA?' · BO : '+esc(T.haACa(boA))+' · écart '+((area-boA)/boA*100).toFixed(1)+' %':''}</div>
-     <div class="row" style="margin-top:6px"><button class="btn sm" id="dGo">Voir sur la carte</button><button class="btn sm" id="dPlan">Plan cadastral</button>${matches.length>1?`<select id="dPick" style="width:auto">${matches.map(m=>`<option value="${m.id}" ${m.id===f.id?'selected':''}>${esc(m.props._couche||m.props.propriete_dite||m.id)}</option>`).join('')}</select>`:''}</div></div>`
+     <div class="row" style="margin-top:6px"><button class="btn sm" id="dGo">Voir sur la carte</button><button class="btn sm" id="dPlan">Plan cadastral</button><button class="btn sm pri" id="dPlanE">Plan à l’échelle (PDF, A4 à A0)</button>${matches.length>1?`<select id="dPick" style="width:auto">${matches.map(m=>`<option value="${m.id}" ${m.id===f.id?'selected':''}>${esc(m.props._couche||m.props.propriete_dite||m.id)}</option>`).join('')}</select>`:''}</div></div>`
    :`<div class="card"><b>Relevez la parcelle</b><div class="mut">Ce n'est pas obligatoire : vous pouvez déjà sortir le PDF en bas, le plan sera marqué « à relever ».<br>Pour ajouter le plan, choisissez une méthode :</div>
      <div style="display:grid;gap:8px;margin-top:8px">
       <button class="btn pri" data-get="gps">Marcher sur les bornes (GPS)</button>
@@ -278,6 +278,7 @@ function render(){const fs=$('#formSheet'),f=S().features.find(x=>x.id===D.featu
   $('#dFields').querySelectorAll('[data-bo]').forEach(i=>i.onchange=()=>{D.bo[i.dataset.bo]=i.value;if(i.dataset.bo==='superficie_txt')D.bo.superficie_m2=parseSurf(i.value);persist()});
   if($('#dEsq'))$('#dEsq').onclick=()=>{persist();window.TBO_esquisse&&window.TBO_esquisse()};
   if($('#dGo'))$('#dGo').onclick=()=>{T.map.fitBounds(L.geoJSON(f.geom).getBounds(),{maxZoom:19});$('#formModal').classList.remove('open')};
+  if($('#dPlanE'))$('#dPlanE').onclick=()=>window.TBO_planEchelle&&TBO_planEchelle.ouvrir(D,f);
   if($('#dPlan'))$('#dPlan').onclick=()=>{$('#formModal').classList.remove('open');T.showPlan(f.id)};
   if($('#dPick'))$('#dPick').onchange=e=>{D.featureId=e.target.value;persist();render()};
   $('#dGpkg').onchange=async e=>{const file=e.target.files[0];if(!file)return;T.toast('Lecture du fichier QField…',0);
