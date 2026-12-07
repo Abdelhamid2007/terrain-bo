@@ -86,8 +86,10 @@ new MutationObserver(()=>{clearTimeout(glossify.t);glossify.t=setTimeout(()=>glo
 /* ---------- Parcours guidé dans le dossier ---------- */
 const STEPS=['Chercher','Choisir l\'avis','Bornes','PDF'];
 window.TBO_afterRender=(D,f,persist)=>{const fs=$('#formSheet'),h2=fs.querySelector('h2');if(!h2)return;
-  const st=[true,!!D.boTexte,!!f,!!D.pdfFait],cur=st.indexOf(false),n=st.filter(Boolean).length;
-  const next=cur===1?'<b>Étape suivante :</b> choisissez l\'avis du Bulletin Officiel ci-dessous (ou collez son texte).'
+  const st=[true,!!D.boTexte,!!f&&!f.props._esquisse,!!D.pdfFait],cur=st.indexOf(false),n=st.filter(Boolean).length;
+  const esq=f&&f.props._esquisse;
+  const next=cur===2&&esq?'<b>Esquisse placée.</b> Saisissez les vraies bornes quand vous les aurez ; vous pouvez déjà créer le PDF (marqué « esquisse »). <button class="btn sm pri" type="button" data-nx="pdf">Créer le PDF (français + arabe)</button>'
+    :cur===1?'<b>Étape suivante :</b> choisissez l\'avis du Bulletin Officiel ci-dessous (ou collez son texte).'
     :cur===2?'<b>Étape suivante :</b> saisissez les bornes du terrain. <button class="btn sm pri" type="button" data-nx="en">Saisir les bornes E/N</button>'
     :cur===3?'<b>Étape suivante :</b> créez le dossier PDF. <button class="btn sm pri" type="button" data-nx="pdf">Créer le PDF (français + arabe)</button>'
     :'<b>Dossier complet.</b> Vous pouvez refaire le PDF, ou demander la fiche terrain à Claude.';

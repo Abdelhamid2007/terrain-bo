@@ -126,6 +126,10 @@ header .hbtn{min-width:36px;padding:0 8px;font-size:16px}
 mark{background:#ffe58a;color:#111}
 body.simple .bar [data-mode=Point],body.simple .bar [data-mode=LineString],body.simple [data-tab=zonage],body.simple [data-tab=regles]{display:none}
 body.ar,body.ar .btn,body.ar button,body.ar input,body.ar select{font-family:"Noto Naskh Arabic","Public Sans",sans-serif}
+.esqbox{position:fixed;left:50%;bottom:72px;transform:translateX(-50%);width:min(420px,94vw);background:var(--bg);color:var(--ink);border:2px solid #e67e22;border-radius:12px;padding:10px 12px;box-shadow:0 8px 30px rgba(0,0,0,.3);z-index:1150;display:grid;gap:4px}
+.esqbox input[type=range]{width:100%;min-height:0;margin:0}.esqbox .mut{font-size:13px}.esqbox label{font-size:13px;margin:0}.esq-sl{display:grid;grid-template-columns:1fr 1fr;gap:2px 12px;align-items:center}.esqbox .btn{min-height:40px}.esq-card{border-color:#e67e22}
+.dp-esq{border:2px solid #c0262d;color:#c0262d;padding:8px 10px;font-weight:600;font-size:12px;margin:6px 0}
+.dp-plan.esq{position:relative}.dp-plan.esq::before{content:attr(data-wm);position:absolute;top:30%;left:0;width:58%;text-align:center;transform:rotate(-22deg);font-size:26px;font-weight:800;color:rgba(192,38,45,.35);pointer-events:none;z-index:1}
 .leaflet-container{font:14px "Public Sans",sans-serif}
 @media print{body{overflow:visible}header,.bar,#map,aside,.hint,.qbox,.qres,.modal:not(#noteModal){display:none!important}#noteModal{position:static;display:block;background:none}#noteModal .sheet{max-height:none;width:auto;padding:0}.noprint{display:none!important}}
 </style>
@@ -176,10 +180,11 @@ body.ar,body.ar .btn,body.ar button,body.ar input,body.ar select{font-family:"No
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/proj4js/2.9.0/proj4.js"></script>
 <script src="lib/sql-wasm.js"></script>
-<script src="app.js?v=9"></script>
-<script src="dossier.js?v=9"></script>
-<script src="ai.js?v=9"></script>
-<script src="i18n-ar.js?v=9"></script>
-<script src="guide.js?v=9"></script>
+<script src="app.js?v=10"></script>
+<script src="dossier.js?v=10"></script>
+<script src="ai.js?v=10"></script>
+<script src="i18n-ar.js?v=10"></script>
+<script src="esquisse.js?v=10"></script>
+<script src="guide.js?v=10"></script>
 </body>
 </html>

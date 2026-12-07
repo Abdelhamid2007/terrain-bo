@@ -39,7 +39,7 @@ function buildInput(D){const f=T.S.features.find(x=>x.id===D.featureId),bo=D.bo|
   const lines=[`Dossier : ${D.type==='TF'?'titre foncier':'réquisition'} n° ${D.numero}`,'',`TEXTE DE L'AVIS DU BULLETIN OFFICIEL :`,D.boTexte||'(aucun)','',
     `CHAMPS DÉJÀ LUS AUTOMATIQUEMENT (à vérifier) :`,JSON.stringify(bo,null,1)];
   if(f&&f.geom.type==='Polygon'){const pp=T.planParts(f);
-    lines.push('',`LEVÉ DE TERRAIN (${pp.z==='EPSG:26191'?'Lambert Nord Maroc':'Lambert Sud Maroc'}) :`,...pp.V.map((v,i)=>`B${i+1} : E=${v[0].toFixed(2)} N=${v[1].toFixed(2)}`),
+    lines.push('',f.props._esquisse?`ESQUISSE INDICATIVE NON BORNÉE (${pp.z==='EPSG:26191'?'Lambert Nord Maroc':'Lambert Sud Maroc'}) : la superficie déclarée a été placée à la main, position, forme et orientation estimées. Ce n'est PAS un levé : ne compare pas les superficies, signale que le bornage reste à faire.`:`LEVÉ DE TERRAIN (${pp.z==='EPSG:26191'?'Lambert Nord Maroc':'Lambert Sud Maroc'}) :`,...pp.V.map((v,i)=>`B${i+1} : E=${v[0].toFixed(2)} N=${v[1].toFixed(2)}`),
       ...pp.sides.map(s=>`Côté B${s.a}-B${s.b} : ${s.d.toFixed(2)} m`),`Superficie levée : ${T.haACa(pp.area)} (${Math.round(pp.area)} m²)`);
     const p=Object.fromEntries(Object.entries(f.props).filter(([k,v])=>v&&k!=='photo'&&k!=='_key'));lines.push('',`FICHE SAISIE PAR L'OPÉRATEUR :`,JSON.stringify(p,null,1));
     if(f.zone)lines.push(`Zone du plan d'aménagement : ${f.zone}`)}

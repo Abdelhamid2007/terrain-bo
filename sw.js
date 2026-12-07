@@ -1,5 +1,5 @@
-const V='terrain-bo-v9';
-const SHELL=['./','index.html','app.js?v=9','manifest.webmanifest','icon.svg','dossier.js?v=9','ai.js?v=9','i18n-ar.js?v=9','guide.js?v=9','prompts.json','lib/sql-wasm.js','lib/sql-wasm.wasm',
+const V='terrain-bo-v10';
+const SHELL=['./','index.html','app.js?v=10','manifest.webmanifest','icon.svg','dossier.js?v=10','ai.js?v=10','i18n-ar.js?v=10','guide.js?v=10','esquisse.js?v=10','prompts.json','lib/sql-wasm.js','lib/sql-wasm.wasm',
 'https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css',
 'https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js',
 'https://cdnjs.cloudflare.com/ajax/libs/proj4js/2.9.0/proj4.js'];

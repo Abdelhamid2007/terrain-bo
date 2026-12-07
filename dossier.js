@@ -182,6 +182,7 @@ function openDossier(num,region,avis){num=latin(num||'').trim();const key=normId
   if(avis){D.type=avis.type||D.type;D._autoTried=true;useAvis(avis)}
   render()}
 window.openDossier=openDossier;
+window.TBO_dos={get D(){return D},persist:()=>persist(),render:()=>render()};
 window.TBO_parseSurf=parseSurf;window.TBO_parseBO=parseBO;window.TBO_extractAvis=extractAvis;
 function persist(){S().dossiers[normId(D.numero)]=D;T.save()}
 async function autoImport(){const box=$('#dCands');if(!box)return;box.innerHTML='<p class="mut">Recherche dans le Bulletin Officiel…</p>';
@@ -213,13 +214,18 @@ function render(){const fs=$('#formSheet'),f=S().features.find(x=>x.id===D.featu
   <details><summary class="mut" style="cursor:pointer;padding:6px 0">Voir et corriger les informations lues</summary>
   <div id="dFields">${BO_FIELDS.map(([k,l])=>`<label for="bo_${k}">${esc(l)}</label><input id="bo_${k}" data-bo="${k}" value="${esc(bo[k]||'')}">`).join('')}</div></details>
   <h3>2. Terrain (QField)</h3>
-  ${f?`<div class="card"><b>Parcelle trouvée</b>${f.props._source?' · fichier QField, couche '+esc(f.props._couche):' · saisie dans l\'app'}<div class="mut">Surface levée : ${esc(T.haACa(area))}${boA?' · BO : '+esc(T.haACa(boA))+' · écart '+((area-boA)/boA*100).toFixed(1)+' %':''}</div>
+  ${f&&f.props._esquisse?`<div class="card esq-card"><b>Esquisse indicative placée (non bornée)</b><div class="mut">Surface déclarée placée à la main : position, forme et orientation estimées. Elle sera marquée « sans valeur » dans le PDF. Remplacez-la par les vraies bornes dès que possible.</div>
+     <div class="row" style="margin-top:6px"><button class="btn sm" id="dEsq">Modifier l'esquisse</button><button class="btn sm" id="dGo">Voir sur la carte</button></div>
+     <div style="display:grid;gap:8px;margin-top:8px"><button class="btn pri" data-get="en">Taper les vraies bornes E/N</button><button class="btn" data-get="gps">Marcher sur les bornes (GPS)</button></div></div>`
+   :f?`<div class="card"><b>Parcelle trouvée</b>${f.props._source?' · fichier QField, couche '+esc(f.props._couche):' · saisie dans l\'app'}<div class="mut">Surface levée : ${esc(T.haACa(area))}${boA?' · BO : '+esc(T.haACa(boA))+' · écart '+((area-boA)/boA*100).toFixed(1)+' %':''}</div>
      <div class="row" style="margin-top:6px"><button class="btn sm" id="dGo">Voir sur la carte</button><button class="btn sm" id="dPlan">Plan cadastral</button>${matches.length>1?`<select id="dPick" style="width:auto">${matches.map(m=>`<option value="${m.id}" ${m.id===f.id?'selected':''}>${esc(m.props._couche||m.props.propriete_dite||m.id)}</option>`).join('')}</select>`:''}</div></div>`
    :`<div class="card"><b>Relevez la parcelle</b><div class="mut">Ce n'est pas obligatoire : vous pouvez déjà sortir le PDF en bas, le plan sera marqué « à relever ».<br>Pour ajouter le plan, choisissez une méthode :</div>
      <div style="display:grid;gap:8px;margin-top:8px">
       <button class="btn pri" data-get="gps">Marcher sur les bornes (GPS)</button>
       <button class="btn" data-get="en">Taper les coordonnées E/N des bornes</button>
-      <button class="btn" data-get="draw">Dessiner sur la carte</button></div></div>`}
+      <button class="btn" data-get="draw">Dessiner sur la carte</button>
+      <button class="btn" id="dEsq">Je n'ai pas les bornes : esquisse indicative</button></div>
+     <p class="mut" style="margin:6px 0 0">L'esquisse place la superficie déclarée au BO là où vous pensez que se trouve le terrain. Ce n'est pas un bornage.</p></div>`}
   <details><summary class="mut" style="cursor:pointer;padding:6px 0">Option : j'ai un fichier QField (.gpkg)</summary>
   <label class="btn" style="display:inline-flex;align-items:center;margin:6px 0">Importer QField (.gpkg)<input type="file" accept=".gpkg,.sqlite,.db" id="dGpkg" hidden></label></details>
   <div id="dIA"></div>
@@ -236,6 +242,7 @@ function render(){const fs=$('#formSheet'),f=S().features.find(x=>x.id===D.featu
   $('#dParse').onclick=()=>{D.boTexte=$('#dTxt').value;D.ocr=null;const o=parseBO(D.boTexte);const n=Object.values(o).filter(v=>v&&typeof v==='string').length;D.bo=Object.fromEntries(Object.entries(o).filter(([k,v])=>v!==''&&v!==null));
     if(D.bo.titre&&!D.numero)D.numero=D.bo.titre;persist();render();T.toast(n>2?n+' informations lues dans l\'avis : vérifiez-les':'Peu d\'informations reconnues : complétez les champs à la main')};
   $('#dFields').querySelectorAll('[data-bo]').forEach(i=>i.onchange=()=>{D.bo[i.dataset.bo]=i.value;if(i.dataset.bo==='superficie_txt')D.bo.superficie_m2=parseSurf(i.value);persist()});
+  if($('#dEsq'))$('#dEsq').onclick=()=>{persist();window.TBO_esquisse&&window.TBO_esquisse()};
   if($('#dGo'))$('#dGo').onclick=()=>{T.map.fitBounds(L.geoJSON(f.geom).getBounds(),{maxZoom:19});$('#formModal').classList.remove('open')};
   if($('#dPlan'))$('#dPlan').onclick=()=>{$('#formModal').classList.remove('open');T.showPlan(f.id)};
   if($('#dPick'))$('#dPick').onchange=e=>{D.featureId=e.target.value;persist();render()};
@@ -262,14 +269,15 @@ window.TBO_prefill=geom=>{if(!PENDING||geom.type!=='Polygon')return null;const d
   if(bo.titre)props.num_tf=bo.titre;if(bo.requisition)props.num_requisition=bo.requisition;props.statut=d.type==='TF'||bo.titre?'Titré':'En réquisition';
   if(bo.propriete)props.propriete_dite=bo.propriete;if(bo.requerant)props.proprietaire=bo.requerant;if(bo.situation)props.lieu_dit=bo.situation;return {model:'parcelle',props}};
 window.TBO_saved=f=>{if(f&&f.model==='parcelle')track('bornes');if(!PENDING)return;const key=normId(PENDING);PENDING=null;if(f.model!=='parcelle')return;
-  const d=S().dossiers[key];if(d){d.featureId=f.id;T.save()}openDossier(d?.numero||'');T.toast('Parcelle liée au dossier')};
+  const d=S().dossiers[key];if(d){const old=S().features.find(x=>x.id===d.featureId&&x.props._esquisse&&x.id!==f.id);if(old){S().features.splice(S().features.indexOf(old),1);T.drawFeatures()}d.featureId=f.id;T.save()}openDossier(d?.numero||'');T.toast('Parcelle liée au dossier')};
 
 /* ---------- Textes FR / AR ---------- */
 const TX={
  fr:{dir:'ltr',titre:'Dossier foncier',tf:'Titre foncier',req:'Réquisition d\'immatriculation',etabli:'Établi le',ind:'DOCUMENT INDICATIF',
   s1:'Identification de la propriété',s2:'Avis publié au Bulletin Officiel',s3:'Données du levé de terrain (QField)',s4:'Comparaison BO / terrain',s5:'Plan cadastral',s6:'Situation urbanistique',s7:'Points de vigilance',s8:'Pièces du dossier',s9:'Photos',
   propriete:'Propriété dite',requerant:'Requérant / propriétaire',situation:'Situation',commune:'Commune',consistance:'Consistance',supBO:'Superficie déclarée (BO)',supLeve:'Superficie levée',ecart:'Écart',
-  nord:'Nord',est:'Est',sud:'Sud',ouest:'Ouest',limites:'Limites (riverains)',depot:'Date de dépôt',bornage:'Date du bornage',origine:'Origine de propriété',charges:'Charges et droits réels',bo:'Bulletin Officiel n°',boDate:'Date du BO',page:'Page',type:'Type d\'avis',
+  nord:'Nord',est:'Est',sud:'Sud',ouest:'Ouest',limites:'Limites (riverains)',depot:'Date de dépôt',bornage:'Date du bornage',s5esq:'Esquisse de localisation (non bornée)',coordEsq:'Sommets estimés (non bornés)',supEsq:'Superficie placée (déclarée au BO)',wm:'ESQUISSE · SANS VALEUR',
+  esqAvert:'ESQUISSE INDICATIVE NON BORNÉE, SANS VALEUR. Ce plan place la superficie déclarée au Bulletin Officiel à un emplacement, avec une forme et une orientation estimés à la main d\'après les limites décrites dans l\'avis. Ce n\'est ni un levé ni un bornage : la position réelle du terrain peut différer de plusieurs dizaines de mètres ou plus. Seul un bornage par un ingénieur géomètre-topographe fait foi.',origine:'Origine de propriété',charges:'Charges et droits réels',bo:'Bulletin Officiel n°',boDate:'Date du BO',page:'Page',type:'Type d\'avis',
   couche:'Couche',attr:'Attribut',val:'Valeur',borne:'Borne',cote:'Côté',long:'Longueur',echelle:'Échelle',systeme:'Système',coord:'Coordonnées des bornes',cotes:'Longueurs des côtés',zone:'Zone',part:'Part',regl:'Règles',
   nonRens:'Non renseigné',aucun:'Aucun point relevé.',boNon:'Aucun avis du BO n\'a été renseigné pour ce dossier.',qfNon:'Aucune parcelle QField liée à ce numéro.',
   ok:'Concordant',warn:'À vérifier',bad:'Écart important',
@@ -280,7 +288,8 @@ const TX={
  ar:{dir:'rtl',titre:'الملف العقاري',tf:'الرسم العقاري',req:'مطلب التحفيظ',etabli:'حرر بتاريخ',ind:'وثيقة إرشادية',
   s1:'تعريف العقار',s2:'الإعلان المنشور بالجريدة الرسمية',s3:'معطيات الرفع الميداني (QField)',s4:'مقارنة الجريدة الرسمية / الميدان',s5:'التصميم العقاري',s6:'الوضعية التعميرية',s7:'نقاط الانتباه',s8:'وثائق الملف',s9:'صور',
   propriete:'الملك المسمى',requerant:'طالب التحفيظ / المالك',situation:'الموقع',commune:'الجماعة',consistance:'محتوى العقار',supBO:'المساحة المصرح بها (الجريدة الرسمية)',supLeve:'المساحة المقاسة',ecart:'الفرق',
-  nord:'شمالا',est:'شرقا',sud:'جنوبا',ouest:'غربا',limites:'الحدود (المجاورون)',depot:'تاريخ الإيداع',bornage:'تاريخ التحديد',origine:'أصل التملك',charges:'التحملات والحقوق العينية',bo:'الجريدة الرسمية عدد',boDate:'تاريخ الجريدة الرسمية',page:'الصفحة',type:'نوع الإعلان',
+  nord:'شمالا',est:'شرقا',sud:'جنوبا',ouest:'غربا',limites:'الحدود (المجاورون)',depot:'تاريخ الإيداع',bornage:'تاريخ التحديد',s5esq:'تصميم تقريبي للموقع (غير محدد بالأنصاب)',coordEsq:'رؤوس تقديرية (غير محددة)',supEsq:'المساحة الموضوعة (المصرح بها)',wm:'تصميم تقريبي · بدون قيمة',
+  esqAvert:'تصميم تقريبي غير محدد بالأنصاب، بدون قيمة. يضع هذا التصميم المساحة المصرح بها في الجريدة الرسمية في موقع وبشكل واتجاه مقدرة يدويا انطلاقا من الحدود الواردة في الإعلان. وهو ليس رفعا ولا تحديدا: قد يختلف الموقع الحقيقي للعقار بعشرات الأمتار أو أكثر. ولا يعتد إلا بالتحديد الذي ينجزه مهندس مساح طبوغرافي.',origine:'أصل التملك',charges:'التحملات والحقوق العينية',bo:'الجريدة الرسمية عدد',boDate:'تاريخ الجريدة الرسمية',page:'الصفحة',type:'نوع الإعلان',
   couche:'الطبقة',attr:'الخاصية',val:'القيمة',borne:'النصب',cote:'الضلع',long:'الطول',echelle:'السلم',systeme:'نظام الإحداثيات',coord:'إحداثيات الأنصاب',cotes:'أطوال الأضلاع',zone:'المنطقة',part:'النسبة',regl:'الضوابط',
   nonRens:'غير مدلى به',aucun:'لا توجد ملاحظات.',boNon:'لم يتم إدخال أي إعلان من الجريدة الرسمية لهذا الملف.',qfNon:'لا توجد قطعة مرتبطة بهذا الرقم في معطيات QField.',
   ok:'مطابق',warn:'يتعين التحقق',bad:'فرق كبير',
@@ -297,12 +306,13 @@ function section(L,f,bo,area){const t=TX[L],ar=L==='ar',p=f?f.props:{},today=new
   const lamb=z=>z==='EPSG:26191'?t.lamN:t.lamS;
   let ec='',ecCls='';if(area&&boA){const d=(area-boA)/boA*100;ec=(d>0?'+':'')+d.toFixed(2)+' %';ecCls=Math.abs(d)<=2?'ok':Math.abs(d)<=5?'warn':'bad'}
   const rows=a=>a.map(([k,val])=>`<tr><th>${k}</th><td>${val}</td></tr>`).join('');
-  let plan='';if(f&&f.geom.type==='Polygon'){const pp=T.planParts(f);plan=`<div class="dp-plan">${pp.svg}<div><table class="dp-t"><tr><th>${t.echelle}</th><td dir="ltr">1/${pp.ech}</td></tr><tr><th>${t.systeme}</th><td>${lamb(pp.z)}</td></tr><tr><th>${t.supLeve}</th><td dir="ltr"><b>${T.haACa(pp.area)}</b></td></tr></table>
-    <h4>${t.coord}</h4><table class="dp-t"><tr><th>${t.borne}</th><th class="num">E (m)</th><th class="num">N (m)</th></tr>${pp.V.map((q,i)=>`<tr><td>B${i+1}</td><td class="num">${q[0].toFixed(2)}</td><td class="num">${q[1].toFixed(2)}</td></tr>`).join('')}</table>
-    <h4>${t.cotes}</h4><table class="dp-t">${pp.sides.map(s=>`<tr><td dir="ltr">B${s.a} – B${s.b}</td><td class="num">${s.d.toFixed(2)} m</td></tr>`).join('')}</table></div></div>`}
+  const esq=!!(f&&p._esquisse),B=esq?'S':'B';
+  let plan='';if(f&&f.geom.type==='Polygon'){const pp=T.planParts(f);plan=`${esq?`<div class="dp-esq">${t.esqAvert}</div>`:''}<div class="dp-plan${esq?' esq':''}" data-wm="${esq?t.wm:''}">${pp.svg}<div><table class="dp-t"><tr><th>${t.echelle}</th><td dir="ltr">1/${pp.ech}</td></tr><tr><th>${t.systeme}</th><td>${lamb(pp.z)}</td></tr><tr><th>${esq?t.supEsq:t.supLeve}</th><td dir="ltr"><b>${T.haACa(pp.area)}</b></td></tr></table>
+    <h4>${esq?t.coordEsq:t.coord}</h4><table class="dp-t"><tr><th>${t.borne}</th><th class="num">E (m)</th><th class="num">N (m)</th></tr>${pp.V.map((q,i)=>`<tr><td>${B}${i+1}</td><td class="num">${q[0].toFixed(2)}</td><td class="num">${q[1].toFixed(2)}</td></tr>`).join('')}</table>
+    <h4>${t.cotes}</h4><table class="dp-t">${pp.sides.map(s=>`<tr><td dir="ltr">${B}${s.a} – ${B}${s.b}</td><td class="num">${s.d.toFixed(2)} m</td></tr>`).join('')}</table></div></div>`}
   const zones=f?Object.entries(f.shares||{}).sort((a,b)=>b[1]-a[1]):[];
   const issues=f?f.issues:[];
-  const have={0:!!p.num_tf,1:!!f,2:!!D.boTexte,3:/bornage/i.test(bo.type||''),4:false,5:false,6:!!p.photo};
+  const have={0:!!p.num_tf,1:!!f&&!p._esquisse,2:!!D.boTexte,3:/bornage/i.test(bo.type||''),4:false,5:false,6:!!p.photo};
   const attrs=f&&f.props._attrs?Object.entries(f.props._attrs).filter(([k,v])=>v!==null&&v!==''):[];
   return `<section class="dp" dir="${t.dir}" lang="${L}">
    <div class="dp-head"><div><div class="dp-k">${T.LEGAL.credit[L]}</div><h1>${t.titre}</h1><div class="dp-num">${D.type==='TF'?t.tf:t.req} <b dir="ltr">${esc(D.numero)}</b></div></div><div class="dp-side"><span class="badge">${T.LEGAL.badge[L]}</span><div>${t.etabli} <span dir="ltr">${today}</span></div></div></div>
@@ -312,14 +322,14 @@ function section(L,f,bo,area){const t=TX[L],ar=L==='ar',p=f?f.props:{},today=new
    <h3>3. ${t.s3}</h3>${f?`<table class="dp-t">${attrs.length?`<tr><th>${t.attr}</th><th>${t.val}</th></tr>`+attrs.map(([k,val])=>`<tr><td dir="ltr">${esc(k)}</td><td dir="auto">${esc(val)}</td></tr>`).join(''):rows(Object.entries(p).filter(([k,val])=>val&&k[0]!=='_'&&k!=='photo').map(([k,val])=>[esc(k),esc(val)]))}</table>`:`<p>${t.qfNon}</p>`}
    <h3>4. ${t.s4}</h3><table class="dp-t">${rows([[t.supBO,`<span dir="ltr">${boA?T.haACa(boA)+' ('+Math.round(boA).toLocaleString('fr-FR')+' m²)':t.nonRens}</span>`],[t.supLeve,`<span dir="ltr">${area?T.haACa(area)+' ('+Math.round(area).toLocaleString('fr-FR')+' m²)':t.nonRens}</span>`],[t.ecart,ec?`<span dir="ltr" class="dp-${ecCls}">${ec}</span> · ${t[ecCls]}`:t.nonRens]])}
      ${['nord','est','sud','ouest'].map(k=>`<tr><th>${t.limites} – ${t[k]}</th><td>BO : ${v(bo[k])}<br>${ar?'الميدان':'Terrain'} : ${v(p['riverain_'+k])}</td></tr>`).join('')}</table>
-   <h3 class="${plan?'pb':''}">5. ${t.s5}</h3>${plan||`<p class="dp-quote">${L==='ar'?'التصميم العقاري: في انتظار الرفع الميداني للأنصاب.':'Plan cadastral : à relever sur le terrain (bornes non encore levées).'}</p>`}
+   <h3 class="${plan?'pb':''}">5. ${esq?t.s5esq:t.s5}</h3>${plan||`<p class="dp-quote">${L==='ar'?'التصميم العقاري: في انتظار الرفع الميداني للأنصاب.':'Plan cadastral : à relever sur le terrain (bornes non encore levées).'}</p>`}
    <h3>6. ${t.s6}</h3>${zones.length?`<table class="dp-t"><tr><th>${t.zone}</th><th class="num">${t.part}</th><th>${t.regl}</th></tr>${zones.map(([z,pc])=>{const r=S().regl[z]||{};return `<tr><td dir="auto"><b>${esc(z)}</b> ${esc(r.libelle||'')}</td><td class="num">${pc} %</td><td dir="auto">${[r.usage,r.hauteur_max!==undefined&&r.hauteur_max!==''?(ar?'العلو الأقصى ':'H max ')+r.hauteur_max+' m':'',r.niveaux_max?(ar?'الطوابق ':'Niveaux ')+r.niveaux_max:'',r.recul].filter(Boolean).map(esc).join(' · ')}</td></tr>`}).join('')}</table>`:`<p>${t.nonRens}</p>`}
    <h3>7. ${t.s7}</h3>${issues.length||ecCls==='bad'?'<ul>'+(ecCls==='bad'?`<li>${t.ecart} ${t.supBO} / ${t.supLeve} : <span dir="ltr">${ec}</span></li>`:'')+issues.map(i=>`<li>${esc(ar?ISSUE_AR[i.msg]||i.msg:i.msg)} <i dir="auto">(${esc(T.refLabel(i.ref))})</i></li>`).join('')+'</ul>':`<p>${t.aucun}</p>`}
    <h3>8. ${t.s8}</h3><table class="dp-t">${t.pieces.map((x,i)=>`<tr><td>${x}</td><td>${have[i]?'☑ '+t.dispo:'☐ '+t.manq}</td></tr>`).join('')}</table>
    ${p.photo?`<h3>9. ${t.s9}</h3><img src="${esc(p.photo)}" alt="" style="max-width:100%;max-height:320px">`:''}
    ${window.iaSection?window.iaSection(L,D):''}
    <p class="dp-av">${t.avert}</p>${T.legalHtml(L)}</section>`}
-function buildPdf(lang){const f0=S().features.find(x=>x.id===D.featureId),f=f0?T.evaluate(f0):null,area=f&&f.geom.type==='Polygon'?T.areaM2(f.geom):null,bo=D.bo||{};
+function buildPdf(lang){const f0=S().features.find(x=>x.id===D.featureId),f=f0?T.evaluate(f0):null,area=f&&f.geom.type==='Polygon'&&!f.props._esquisse?T.areaM2(f.geom):null,bo=D.bo||{};
   const parts=lang==='both'?['fr','ar']:[lang];
   $('#note').innerHTML=parts.map(L=>section(L,f,bo,area)).join('');
   $('#noteModal').classList.add('open');document.title=(D.type==='TF'?'TF ':'Req ')+D.numero.replace(/\//g,'-')+' - dossier'}

@@ -150,7 +150,7 @@ const COLORS={ok:'#1f7a45',warn:'#b7791f',bad:'#c0262d'};
 function drawZones(){zoneLayer.clearLayers();if(S.zones)zoneLayer.addData(S.zones)}
 function drawFeatures(){featLayer.clearLayers();S.features.forEach(f=>{const c=COLORS[f.etat]||'#555';let l;
   if(f.geom.type==='Point')l=L.circleMarker([f.geom.coordinates[1],f.geom.coordinates[0]],{radius:8,color:'#fff',weight:2,fillColor:c,fillOpacity:1});
-  else l=L.geoJSON(f.geom,{style:{color:c,weight:3,fillOpacity:.2}});
+  else l=L.geoJSON(f.geom,{style:f.props&&f.props._esquisse?{color:'#e67e22',weight:3,dashArray:'8 6',fillOpacity:.12}:{color:c,weight:3,fillOpacity:.2}});
   l.on('click',e=>{L.DomEvent.stop(e);if(mode)addPt([+e.latlng.lng.toFixed(7),+e.latlng.lat.toFixed(7)]);else openForm(f)});l.bindTooltip(esc(MODELS[f.model]?.nom||f.model));l.addTo(featLayer)})}
 
 /* ================= GPS ================= */
@@ -354,7 +354,7 @@ function planParts(f){
    ${near.map(pp=>`<polygon points="${pp.map(q=>q.join(',')).join(' ')}" fill="none" stroke="#999" stroke-width="1" stroke-dasharray="4 3"/>`).join('')}
    <polygon points="${V.map(v=>X(v[0])+','+Y(v[1])).join(' ')}" fill="rgba(140,28,19,.07)" stroke="#111" stroke-width="2.2"/>
    ${sides.map(lbl).join('')}
-   ${V.map((v,i)=>{const dx=X(v[0])-gx,dy=Y(v[1])-gy,L=Math.hypot(dx,dy)||1;return `<circle cx="${X(v[0])}" cy="${Y(v[1])}" r="4" fill="#fff" stroke="#8c1c13" stroke-width="2"/><text x="${X(v[0])+dx/L*14}" y="${Y(v[1])+dy/L*14}" class="bn" text-anchor="middle" dominant-baseline="middle">B${i+1}</text>`}).join('')}
+   ${V.map((v,i)=>{const dx=X(v[0])-gx,dy=Y(v[1])-gy,L=Math.hypot(dx,dy)||1;return `<circle cx="${X(v[0])}" cy="${Y(v[1])}" r="4" fill="#fff" stroke="#8c1c13" stroke-width="2"/><text x="${X(v[0])+dx/L*14}" y="${Y(v[1])+dy/L*14}" class="bn" text-anchor="middle" dominant-baseline="middle">${f.props&&f.props._esquisse?'S':'B'}${i+1}</text>`}).join('')}
    <text x="${gx}" y="${gy}" text-anchor="middle" font-size="13" font-weight="700" fill="#111" style="paint-order:stroke;stroke:#fff;stroke-width:3px">${esc(p.num_tf?'TF '+p.num_tf:p.num_requisition?'Réq. '+p.num_requisition:'')}</text>
    <text x="${gx}" y="${gy+16}" text-anchor="middle" font-size="11" fill="#333" style="paint-order:stroke;stroke:#fff;stroke-width:3px">${esc(haACa(area))}</text>
    ${riv}
@@ -387,13 +387,13 @@ function showPlan(id){const f=evaluate(S.features.find(x=>x.id===id));if(!f||f.g
   const today=new Date().toLocaleDateString('fr-FR');
   $('#note').innerHTML=`<div class="plan">
    <div class="pd">${svg}</div>
-   <div class="pc"><div class="ct"><div class="credit">${LEGAL.credit.fr}</div><h1>Plan cadastral</h1><span class="badge">${LEGAL.badge.fr}</span></div>
+   <div class="pc"><div class="ct"><div class="credit">${LEGAL.credit.fr}</div><h1>${p._esquisse?'Esquisse de localisation':'Plan cadastral'}</h1>${p._esquisse?'<div style="color:#c0262d;font-weight:700;font-size:12px;margin:4px 0">NON BORNÉE · SANS VALEUR · position, forme et orientation estimées</div>':''}<span class="badge">${LEGAL.badge.fr}</span></div>
     <table><tr><th>Titre foncier</th><td>${esc(p.num_tf)||'—'}</td></tr><tr><th>Réquisition</th><td>${esc(p.num_requisition)||'—'}</td></tr>
     <tr><th>Propriété dite</th><td>${esc(p.propriete_dite)||'—'}</td></tr><tr><th>Lieu-dit</th><td>${esc(p.lieu_dit)||'—'}</td></tr><tr><th>Commune</th><td>${esc(p.commune)||'—'}</td></tr>
     <tr><th>Superficie</th><td><b>${haACa(area)}</b><br><span style="font-size:11px">${Math.round(area).toLocaleString('fr-FR')} m²</span></td></tr>
     <tr><th>Échelle</th><td>1/${ech.toLocaleString('fr-FR')}</td></tr><tr><th>Système</th><td>${esc(lambName(z))}</td></tr><tr><th>Date</th><td>${today}</td></tr></table>
-    <h3>Coordonnées des bornes</h3><table><tr><th>Borne</th><th class="num">E (m)</th><th class="num">N (m)</th></tr>${V.map((v,i)=>`<tr><td>B${i+1}</td><td class="num">${v[0].toFixed(2)}</td><td class="num">${v[1].toFixed(2)}</td></tr>`).join('')}</table>
-    <h3>Longueurs des côtés</h3><table>${sides.map(s=>`<tr><td>B${s.a} – B${s.b}</td><td class="num">${s.d.toFixed(2)} m</td></tr>`).join('')}</table>
+    <h3>${p._esquisse?'Sommets estimés (non bornés)':'Coordonnées des bornes'}</h3><table><tr><th>Borne</th><th class="num">E (m)</th><th class="num">N (m)</th></tr>${V.map((v,i)=>`<tr><td>${p._esquisse?'S':'B'}${i+1}</td><td class="num">${v[0].toFixed(2)}</td><td class="num">${v[1].toFixed(2)}</td></tr>`).join('')}</table>
+    <h3>Longueurs des côtés</h3><table>${sides.map(s=>`<tr><td>${p._esquisse?'S':'B'}${s.a} – ${p._esquisse?'S':'B'}${s.b}</td><td class="num">${s.d.toFixed(2)} m</td></tr>`).join('')}</table>
     ${['nord','est','sud','ouest'].some(r=>p['riverain_'+r])?`<h3>Riverains</h3><table>${['nord','est','sud','ouest'].filter(r=>p['riverain_'+r]).map(r=>`<tr><th>${r[0].toUpperCase()+r.slice(1)}</th><td>${esc(p['riverain_'+r])}</td></tr>`).join('')}</table>`:''}
    </div></div>
    <p style="font-size:11px;color:#555;margin-top:10px">Plan établi à titre indicatif à partir des sommets saisis. Il ne remplace pas le plan foncier délivré par l'ANCFCC. Coordonnées ${esc(lambName(z))}, précision dépendant du mode de levé.</p>${legalHtml('fr')}`;

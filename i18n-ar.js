@@ -266,7 +266,29 @@ window.TBO_AR={
 "Plan cadastral": "التصميم",
 "Localiser": "تحديد الموقع",
 "Modifier": "تعديل",
-"Supprimer": "حذف"
+"Supprimer": "حذف",
+"Esquisse indicative (non bornée)": "تصميم تقريبي (غير محدد بالأنصاب)",
+"Touchez la carte à l'emplacement approximatif du terrain (douar, distance d'un repère cité dans l'avis).": "المس الخريطة في الموقع التقريبي للعقار (الدوار، المسافة من معلم مذكور في الإعلان).",
+"Ajustez la forme et l'orientation pour suivre les limites visibles (route, oued, piste). Touchez la carte pour déplacer.": "عدّل الشكل والاتجاه لتتبع الحدود الظاهرة (طريق، واد، مسلك). المس الخريطة لتحريكه.",
+"Ajustez la forme et l'orientation, ou touchez la carte pour déplacer.": "عدّل الشكل والاتجاه، أو المس الخريطة لتحريكه.",
+"Forme : carrée → allongée": "الشكل: مربع ← مستطيل",
+"Orientation": "الاتجاه",
+"Valider l'esquisse": "تأكيد التصميم التقريبي",
+"Superficie en m² (absente de l'avis)": "المساحة بالمتر المربع (غير واردة في الإعلان)",
+"ex. 10000": "مثلا 10000",
+"Indiquez la superficie": "أدخل المساحة",
+"Touchez d'abord la carte pour placer le terrain": "المس الخريطة أولا لوضع العقار",
+"Esquisse enregistrée : elle sera marquée « non bornée, sans valeur » dans le PDF.": "تم حفظ التصميم التقريبي: سيُشار إليه في PDF بأنه «غير محدد، بدون قيمة».",
+"Esquisse indicative placée (non bornée)": "تم وضع تصميم تقريبي (غير محدد بالأنصاب)",
+"Surface déclarée placée à la main : position, forme et orientation estimées. Elle sera marquée « sans valeur » dans le PDF. Remplacez-la par les vraies bornes dès que possible.": "المساحة المصرح بها وُضعت يدويا: الموقع والشكل والاتجاه تقديرية. سيُشار إليها في PDF بأنها «بدون قيمة». عوّضها بالأنصاب الحقيقية في أقرب وقت.",
+"Modifier l'esquisse": "تعديل التصميم التقريبي",
+"Voir sur la carte": "عرض على الخريطة",
+"Taper les vraies bornes E/N": "كتابة الأنصاب الحقيقية E/N",
+"Je n'ai pas les bornes : esquisse indicative": "ليست لدي الأنصاب: تصميم تقريبي",
+"L'esquisse place la superficie déclarée au BO là où vous pensez que se trouve le terrain. Ce n'est pas un bornage.": "يضع التصميم التقريبي المساحة المصرح بها حيث تعتقد أن العقار يوجد. وهو ليس تحديدا.",
+"Esquisse placée.": "تم وضع التصميم التقريبي.",
+"Saisissez les vraies bornes quand vous les aurez ; vous pouvez déjà créer le PDF (marqué « esquisse »).": "أدخل الأنصاب الحقيقية عندما تتوفر؛ ويمكنك الآن إنشاء PDF (مع الإشارة إلى أنه تقريبي).",
+"Parcelle trouvée": "تم العثور على القطعة"
 },
 "patterns": [
 [
@@ -424,6 +446,10 @@ window.TBO_AR={
 [
 "Le Bulletin Officiel a refusé la recherche \\((\\d+)\\)\\.",
 "رفضت الجريدة الرسمية البحث ($1)."
+],
+[
+"(.+) · environ (\\d+) m × (\\d+) m",
+"$1 · حوالي $2 م × $3 م"
 ]
 ]
 };
