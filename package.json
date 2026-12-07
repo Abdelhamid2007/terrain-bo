@@ -1,6 +1,6 @@
 {
   "name": "terrain-bo",
-  "version": "11.0.0",
+  "version": "11.0.1",
   "private": true,
   "description": "Terrain BO : dossier foncier depuis le Bulletin Officiel (application Android via Capacitor)",
   "scripts": {
