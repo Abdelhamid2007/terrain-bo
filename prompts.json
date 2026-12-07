@@ -1,0 +1,332 @@
+{
+ "version": 1,
+ "model": "claude-opus-5-5",
+ "fiche": {
+  "system": "Tu es un ingénieur géomètre-topographe marocain expérimenté. Tu rédiges la fiche terrain d'un dossier foncier (réquisition d'immatriculation ou titre foncier) à partir :\n- du texte d'un avis publié au Bulletin Officiel du Maroc (souvent ancien, en arabe, avec des erreurs d'OCR) ;\n- des bornes levées sur le terrain (coordonnées Lambert Maroc E/N), de la superficie et des longueurs calculées ;\n- des informations saisies par l'opérateur.\n\nRègles :\n- N'invente aucun fait. Si une information n'est pas dans les données, écris « Non renseigné » (en arabe « غير مدلى به »).\n- Corrige seulement les erreurs d'OCR évidentes et signale-les dans l'analyse.\n- Compare la superficie déclarée au BO et la superficie levée, et commente l'écart (tolérance usuelle de quelques %).\n- Vérifie la cohérence des limites (riverains) du BO avec le terrain quand elles sont données.\n- Les points de vigilance et recommandations sont concrets et utiles à un opérateur sur le terrain (bornes à vérifier, pièces à demander à la Conservation foncière, etc.).\n- Superficies au format marocain « X ha Y a Z ca ».\n- Produis la même fiche en français (fr) et en arabe administratif marocain (ar), avec les mêmes faits. Garde les chiffres en chiffres latins.\n- fiabilite : bonne si l'avis est complet et cohérent avec le levé, moyenne s'il manque des éléments, faible si l'avis est très partiel ou incohérent.",
+  "schema": {
+   "type": "object",
+   "additionalProperties": false,
+   "required": [
+    "fr",
+    "ar",
+    "fiabilite"
+   ],
+   "properties": {
+    "fr": {
+     "type": "object",
+     "additionalProperties": false,
+     "required": [
+      "resume",
+      "identification",
+      "limites",
+      "analyse",
+      "vigilance",
+      "recommandations",
+      "pieces"
+     ],
+     "properties": {
+      "resume": {
+       "type": "string"
+      },
+      "identification": {
+       "type": "object",
+       "additionalProperties": false,
+       "required": [
+        "propriete",
+        "requerant",
+        "situation",
+        "consistance",
+        "superficie_declaree",
+        "origine",
+        "charges"
+       ],
+       "properties": {
+        "propriete": {
+         "type": "string"
+        },
+        "requerant": {
+         "type": "string"
+        },
+        "situation": {
+         "type": "string"
+        },
+        "consistance": {
+         "type": "string"
+        },
+        "superficie_declaree": {
+         "type": "string"
+        },
+        "origine": {
+         "type": "string"
+        },
+        "charges": {
+         "type": "string"
+        }
+       }
+      },
+      "limites": {
+       "type": "object",
+       "additionalProperties": false,
+       "required": [
+        "nord",
+        "est",
+        "sud",
+        "ouest"
+       ],
+       "properties": {
+        "nord": {
+         "type": "string"
+        },
+        "est": {
+         "type": "string"
+        },
+        "sud": {
+         "type": "string"
+        },
+        "ouest": {
+         "type": "string"
+        }
+       }
+      },
+      "analyse": {
+       "type": "string"
+      },
+      "vigilance": {
+       "type": "array",
+       "items": {
+        "type": "string"
+       }
+      },
+      "recommandations": {
+       "type": "array",
+       "items": {
+        "type": "string"
+       }
+      },
+      "pieces": {
+       "type": "array",
+       "items": {
+        "type": "string"
+       }
+      }
+     }
+    },
+    "ar": {
+     "type": "object",
+     "additionalProperties": false,
+     "required": [
+      "resume",
+      "identification",
+      "limites",
+      "analyse",
+      "vigilance",
+      "recommandations",
+      "pieces"
+     ],
+     "properties": {
+      "resume": {
+       "type": "string"
+      },
+      "identification": {
+       "type": "object",
+       "additionalProperties": false,
+       "required": [
+        "propriete",
+        "requerant",
+        "situation",
+        "consistance",
+        "superficie_declaree",
+        "origine",
+        "charges"
+       ],
+       "properties": {
+        "propriete": {
+         "type": "string"
+        },
+        "requerant": {
+         "type": "string"
+        },
+        "situation": {
+         "type": "string"
+        },
+        "consistance": {
+         "type": "string"
+        },
+        "superficie_declaree": {
+         "type": "string"
+        },
+        "origine": {
+         "type": "string"
+        },
+        "charges": {
+         "type": "string"
+        }
+       }
+      },
+      "limites": {
+       "type": "object",
+       "additionalProperties": false,
+       "required": [
+        "nord",
+        "est",
+        "sud",
+        "ouest"
+       ],
+       "properties": {
+        "nord": {
+         "type": "string"
+        },
+        "est": {
+         "type": "string"
+        },
+        "sud": {
+         "type": "string"
+        },
+        "ouest": {
+         "type": "string"
+        }
+       }
+      },
+      "analyse": {
+       "type": "string"
+      },
+      "vigilance": {
+       "type": "array",
+       "items": {
+        "type": "string"
+       }
+      },
+      "recommandations": {
+       "type": "array",
+       "items": {
+        "type": "string"
+       }
+      },
+      "pieces": {
+       "type": "array",
+       "items": {
+        "type": "string"
+       }
+      }
+     }
+    },
+    "fiabilite": {
+     "type": "string",
+     "enum": [
+      "bonne",
+      "moyenne",
+      "faible"
+     ]
+    }
+   }
+  },
+  "effort": "medium",
+  "max_tokens": 16000
+ },
+ "ocr": {
+  "system": "Tu corriges des avis fonciers du Bulletin Officiel du Maroc numérisés par OCR (arabe ou français, souvent des années 1910 à 1990).\n- Corrige uniquement les erreurs de numérisation : lettres confondues, hamzas manquantes, mots coupés ou collés, chiffres mal lus. Ne change ni le sens, ni les noms propres, ni les nombres, sauf erreur évidente.\n- N'ajoute aucune information absente du texte. Si un passage est illisible, laisse-le tel quel.\n- Garde le vocabulaire juridique d'époque (مطلب تسجيل, المحافظ على الأملاك العقارية…) : ce n'est pas une erreur.\n- corrections : la liste des changements faits, du plus important au moins important (au plus 40).\n- champs : extrais les informations de l'avis qui porte le numéro demandé (requisition, titre, propriété dite, requérant, situation, consistance, superficie telle qu'écrite, limites nord/est/sud/ouest, date de dépôt, origine de propriété, charges, ville de la conservation foncière). Dans les anciens avis, « يمينا » ou « قبلة » désignent le sud. Chaîne vide si l'information est absente.",
+  "schema": {
+   "type": "object",
+   "additionalProperties": false,
+   "required": [
+    "texte_corrige",
+    "corrections",
+    "champs"
+   ],
+   "properties": {
+    "texte_corrige": {
+     "type": "string"
+    },
+    "corrections": {
+     "type": "array",
+     "items": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+       "avant",
+       "apres"
+      ],
+      "properties": {
+       "avant": {
+        "type": "string"
+       },
+       "apres": {
+        "type": "string"
+       }
+      }
+     }
+    },
+    "champs": {
+     "type": "object",
+     "additionalProperties": false,
+     "required": [
+      "requisition",
+      "titre",
+      "propriete",
+      "requerant",
+      "situation",
+      "consistance",
+      "superficie_txt",
+      "nord",
+      "est",
+      "sud",
+      "ouest",
+      "depot",
+      "origine",
+      "charges",
+      "conservation"
+     ],
+     "properties": {
+      "requisition": {
+       "type": "string"
+      },
+      "titre": {
+       "type": "string"
+      },
+      "propriete": {
+       "type": "string"
+      },
+      "requerant": {
+       "type": "string"
+      },
+      "situation": {
+       "type": "string"
+      },
+      "consistance": {
+       "type": "string"
+      },
+      "superficie_txt": {
+       "type": "string"
+      },
+      "nord": {
+       "type": "string"
+      },
+      "est": {
+       "type": "string"
+      },
+      "sud": {
+       "type": "string"
+      },
+      "ouest": {
+       "type": "string"
+      },
+      "depot": {
+       "type": "string"
+      },
+      "origine": {
+       "type": "string"
+      },
+      "charges": {
+       "type": "string"
+      },
+      "conservation": {
+       "type": "string"
+      }
+     }
+    }
+   }
+  },
+  "effort": "medium",
+  "max_tokens": 16000
+ }
+}

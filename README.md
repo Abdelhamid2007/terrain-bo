@@ -1,24 +1,46 @@
 # Terrain BO
 
-Application web (PWA, hors ligne) pour monter un dossier foncier marocain à partir d'un n° de titre foncier ou de réquisition :
+Application web (PWA, hors ligne) pour préparer le dossier d'un terrain au Maroc à partir d'un n° de titre foncier, d'un n° de réquisition ou d'un nom :
 
-- lecture de l'avis publié au Bulletin Officiel (français, arabe, anciens avis) — recherche sur [bo.ai.mmsp.gov.ma](https://bo.ai.mmsp.gov.ma/) ;
-- relevé des bornes : GPS, coordonnées E/N Lambert Nord / Sud Maroc, dessin sur la carte ou import QField (.gpkg) ;
-- plan cadastral (bornes, côtés, superficie en ha a ca, échelle) ;
-- fiche terrain rédigée par Claude (clé API de l'utilisateur, gardée dans son navigateur) ;
-- dossier PDF en français et en arabe.
+1. **Chercher** : numéro ou nom, avec filtre par région, dans le moteur [bo.ai.mmsp.gov.ma](https://bo.ai.mmsp.gov.ma/) ;
+2. **Choisir l'avis** : l'avis du Bulletin Officiel est importé et lu (propriété, requérant, superficie, limites…), avec correction des erreurs de scan ;
+3. **Bornes** : une case E et une case N par borne (Lambert Nord / Sud Maroc), GPS, dessin ou import QField (.gpkg) ;
+4. **PDF** : dossier en français et en arabe, avec plan, et fiche terrain rédigée par Claude.
 
-Les documents produits sont **indicatifs** : ils ne remplacent pas les pièces officielles de l'ANCFCC ni la note de renseignements de l'agence urbaine.
+Interface en français ou en arabe (bouton « ع / FR »), tutoriel au premier lancement, glossaire des mots du métier, sauvegarde et restauration des dossiers (bouton « ? »).
+
+Réalisé grâce aux efforts personnels de M. Mohamed BAHAJJI. Les documents produits sont **indicatifs** et sans valeur officielle (voir l'avertissement dans l'application et les PDF).
 
 Hébergement : GitHub Pages (branche `main`, dossier racine).
 
-## Import automatique de l'avis (relais)
+## Relais Cloudflare (`worker.js`)
 
-Le site du BO n'accepte pas les appels JSON venant d'une autre application (CORS).
-Le fichier `worker.js` est un petit relais à déployer gratuitement sur Cloudflare Workers :
+Le relais sert à trois choses :
 
-1. Créer un compte gratuit sur Cloudflare, puis **Workers & Pages → Create → Worker**, nom `terrain-bo`, **Deploy**.
-2. **Edit code**, remplacer tout le code par le contenu de `worker.js`, **Deploy**.
-3. Copier l'adresse `https://terrain-bo.<compte>.workers.dev` et la coller dans l'app : **Menu → Bulletin Officiel → Adresse du relais**.
+- transmettre la recherche au BO (le site du BO refuse les appels directs d'une autre application) ;
+- appeler Claude avec **votre** clé API, gardée secrète dans Cloudflare, pour que les utilisateurs n'aient rien à coller ; seules la fiche terrain et la correction d'avis sont permises, avec une limite par jour ;
+- compter des statistiques anonymes (nombre d'actions par jour, sans nom, numéro ni adresse).
 
-Le relais ne transmet que la recherche (`/api/search`) et le lien PDF, et seulement pour `abdelhamid2007.github.io`.
+### Mise à jour du code
+Workers & Pages → `terrain-bo` → **Edit code** → remplacer tout par le contenu de `worker.js` → **Deploy**.
+
+### Activer Claude pour tout le monde
+1. Workers & Pages → `terrain-bo` → **Settings → Variables and Secrets → Add**.
+2. Type **Secret**, nom `ANTHROPIC_API_KEY`, valeur : votre clé `sk-ant-…` → **Deploy**.
+3. Facultatif, type **Text** : `LIMITE_IP` (demandes par adresse et par jour, 15 par défaut) et `LIMITE_JOUR` (total par jour, 200 par défaut).
+
+### Limites et statistiques (recommandé)
+1. **Storage & Databases → KV → Create**, nom `terrain-bo`.
+2. Dans le worker : **Settings → Bindings → Add → KV namespace**, nom de variable `TBO`, espace `terrain-bo` → **Deploy**.
+3. Ajouter une variable **Secret** `STATS_CODE` (un mot de passe), puis lire les chiffres sur `https://terrain-bo.<compte>.workers.dev/stats?code=<mot de passe>`.
+
+Sans espace KV, les limites ne valent que par instance du relais : liez-le avant d'ouvrir Claude au public.
+
+## Tests
+
+`tests/avis-reels.json` contient 22 avis réels du BO (1931-1949), et `tests/attendu.json` ce que l'application doit y lire.
+
+```
+npm i playwright
+node tests/lecture-avis.mjs
+```

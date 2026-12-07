@@ -1,11 +1,100 @@
 // Relais Cloudflare Worker pour Terrain BO
-// Le site bo.ai.mmsp.gov.ma refuse les appels JSON venant d'un autre site (CORS).
-// Ce relais transmet seulement la recherche et le lien PDF, et ajoute l'autorisation CORS.
+// 1. Bulletin Officiel : le site bo.ai.mmsp.gov.ma refuse les appels JSON venant d'un autre site (CORS).
+//    Le relais transmet seulement la recherche et le lien PDF.
+// 2. Claude : la clé API reste ici (secret ANTHROPIC_API_KEY), jamais dans le navigateur des clients.
+//    Seules deux tâches sont permises (fiche terrain, correction d'avis), avec leurs consignes
+//    lues dans prompts.json du site : un client ne peut pas s'en servir pour autre chose.
+//    Limites par jour : LIMITE_IP par adresse, LIMITE_JOUR pour tout le monde.
+// 3. Statistiques anonymes : compteurs par jour et par type d'action, sans adresse ni identifiant.
+//
+// Réglages (Workers > terrain-bo > Settings) :
+//   Secret   ANTHROPIC_API_KEY  = votre clé sk-ant-…
+//   Variable LIMITE_IP          = 15   (demandes Claude par adresse et par jour)
+//   Variable LIMITE_JOUR        = 200  (demandes Claude par jour pour tous)
+//   Variable STATS_CODE         = un mot de passe pour lire /stats
+//   Liaison KV  TBO             = un espace KV (compteurs et limites)
+
 const BO = 'https://bo.ai.mmsp.gov.ma';
-const ALLOWED_ORIGINS = ['https://abdelhamid2007.github.io'];
+const SITE = 'https://abdelhamid2007.github.io';
+const PROMPTS_URL = SITE + '/terrain-bo/prompts.json';
+const ALLOWED_ORIGINS = [SITE];
+const EVENTS = ['ouverture', 'recherche_num', 'recherche_nom', 'avis_importe', 'avis_absent', 'bornes', 'pdf', 'ia_fiche', 'ia_ocr', 'essai', 'tuto', 'export', 'erreur_bo', 'erreur_ia', 'langue_ar'];
+
+const day = () => new Date().toISOString().slice(0, 10);
+const json = (o, status, cors) => new Response(JSON.stringify(o), { status, headers: { ...cors, 'Content-Type': 'application/json; charset=utf-8' } });
+const mem = new Map(); // secours si aucun espace KV n'est lié (compte par instance seulement)
+async function incr(env, key, ttl = 172800) {
+  if (env.TBO) { const n = (parseInt(await env.TBO.get(key)) || 0) + 1; await env.TBO.put(key, String(n), { expirationTtl: ttl }); return n; }
+  const n = (mem.get(key) || 0) + 1; mem.set(key, n); return n;
+}
+async function peek(env, key) { return env.TBO ? (parseInt(await env.TBO.get(key)) || 0) : (mem.get(key) || 0); }
+
+let promptsCache = null, promptsAt = 0;
+async function prompts() {
+  if (promptsCache && Date.now() - promptsAt < 3600e3) return promptsCache;
+  const r = await fetch(PROMPTS_URL, { cf: { cacheTtl: 600 } });
+  if (!r.ok) throw new Error('prompts ' + r.status);
+  promptsCache = await r.json(); promptsAt = Date.now(); return promptsCache;
+}
+
+async function sha(s) {
+  const b = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(s + day()));
+  return [...new Uint8Array(b)].slice(0, 8).map(x => x.toString(16).padStart(2, '0')).join('');
+}
+
+async function claude(request, env, cors) {
+  if (!env.ANTHROPIC_API_KEY) return json({ error: 'Claude n\'est pas activé sur ce relais.', code: 'off' }, 503, cors);
+  let body; try { body = await request.json(); } catch { return json({ error: 'Demande illisible', code: 'bad' }, 400, cors); }
+  const task = body && body.task, content = String(body && body.content || '');
+  if (!['fiche', 'ocr'].includes(task) || !content || content.length > 40000) return json({ error: 'Demande refusée', code: 'bad' }, 400, cors);
+
+  const ip = request.headers.get('CF-Connecting-IP') || 'inconnu', d = day();
+  const limIp = parseInt(env.LIMITE_IP) || 15, limJour = parseInt(env.LIMITE_JOUR) || 200;
+  const ipKey = 'lim:' + d + ':' + (await sha(ip)), allKey = 'lim:' + d + ':tous';
+  const nIp = await peek(env, ipKey), nAll = await peek(env, allKey);
+  if (nIp >= limIp) return json({ error: `Limite atteinte : ${limIp} demandes à Claude par jour. Réessayez demain.`, code: 'quota' }, 429, cors);
+  if (nAll >= limJour) return json({ error: 'Le service Claude a atteint sa limite du jour. Réessayez demain.', code: 'quota' }, 429, cors);
+
+  let P; try { P = await prompts(); } catch { return json({ error: 'Consignes indisponibles, réessayez.', code: 'net' }, 502, cors); }
+  const t = P[task];
+  let r;
+  try {
+    r = await fetch('https://api.anthropic.com/v1/messages', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'x-api-key': env.ANTHROPIC_API_KEY, 'anthropic-version': '2026-10-21', 'anthropic-beta': 'server-side-fallback-2026-07-01' },
+      body: JSON.stringify({ model: P.model, max_tokens: t.max_tokens, fallbacks: 'default', system: t.system,
+        output_config: { effort: t.effort, format: { type: 'json_schema', schema: t.schema } },
+        messages: [{ role: 'user', content }] }),
+    });
+  } catch { return json({ error: 'Claude ne répond pas, réessayez.', code: 'net' }, 502, cors); }
+  if (!r.ok) {
+    const code = r.status === 429 || r.status === 529 || r.status >= 500 ? 'busy' : r.status === 401 || r.status === 403 ? 'key' : 'api';
+    const msg = code === 'busy' ? 'Claude est très sollicité : réessayez dans une minute.' : code === 'key' ? 'La clé Claude du relais est refusée : le propriétaire doit la vérifier.' : 'Claude a refusé la demande (' + r.status + ').';
+    await incr(env, 'stat:' + d + ':erreur_ia', 90 * 86400);
+    return json({ error: msg, code }, 502, cors);
+  }
+  const m = await r.json();
+  if (m.stop_reason === 'refusal') return json({ error: 'Claude a refusé de traiter ce dossier.', code: 'refus' }, 422, cors);
+  if (m.stop_reason === 'max_tokens') return json({ error: 'Réponse trop longue, réessayez.', code: 'long' }, 502, cors);
+  let data; try { data = JSON.parse(m.content.filter(b => b.type === 'text').map(b => b.text).join('')); } catch { return json({ error: 'Réponse illisible, réessayez.', code: 'api' }, 502, cors); }
+  await incr(env, ipKey); await incr(env, allKey);
+  return json({ data, model: m.model, restant: Math.max(0, limIp - nIp - 1) }, 200, cors);
+}
+
+async function stats(url, env, cors) {
+  if (!env.STATS_CODE || url.searchParams.get('code') !== env.STATS_CODE) return json({ error: 'Code requis' }, 403, cors);
+  if (!env.TBO) return json({ error: 'Aucun espace KV lié (TBO)' }, 503, cors);
+  const out = {}; let cursor;
+  do {
+    const l = await env.TBO.list({ prefix: 'stat:', cursor });
+    for (const k of l.keys) { const [, d, e] = k.name.split(':'); (out[d] ||= {})[e] = parseInt(await env.TBO.get(k.name)) || 0; }
+    cursor = l.list_complete ? null : l.cursor;
+  } while (cursor);
+  return json(out, 200, cors);
+}
 
 export default {
-  async fetch(request) {
+  async fetch(request, env) {
     const origin = request.headers.get('Origin') || '';
     const cors = {
       'Access-Control-Allow-Origin': ALLOWED_ORIGINS.includes(origin) ? origin : ALLOWED_ORIGINS[0],
@@ -14,8 +103,21 @@ export default {
       'Access-Control-Max-Age': '86400',
     };
     if (request.method === 'OPTIONS') return new Response(null, { headers: cors });
-
     const url = new URL(request.url);
+    const fromSite = ALLOWED_ORIGINS.includes(origin);
+
+    if (url.pathname === '/api/claude/etat') return json({ claude: !!env.ANTHROPIC_API_KEY, limite: parseInt(env.LIMITE_IP) || 15 }, 200, cors);
+    if (url.pathname === '/api/claude' && request.method === 'POST') {
+      if (!fromSite) return json({ error: 'Origine refusée' }, 403, cors);
+      return claude(request, env, cors);
+    }
+    if (url.pathname === '/api/stat' && request.method === 'POST') {
+      let e = ''; try { e = (JSON.parse(await request.text())).e; } catch {}
+      if (fromSite && EVENTS.includes(e)) await incr(env, 'stat:' + day() + ':' + e, 90 * 86400);
+      return new Response(null, { status: 204, headers: cors });
+    }
+    if (url.pathname === '/stats') return stats(url, env, cors);
+
     const okSearch = request.method === 'POST' && url.pathname === '/api/search';
     const okPdf = request.method === 'GET' && /^\/api\/usecases\/bulletinOfficiel\/documents\/[^/]+\/pdf$/.test(url.pathname);
     if (!okSearch && !okPdf) return new Response('Not found', { status: 404, headers: cors });
@@ -26,7 +128,11 @@ export default {
       if (body.length > 4000) return new Response('Too large', { status: 413, headers: cors });
       init.body = body;
     }
-    const r = await fetch(BO + url.pathname, init);
-    return new Response(r.body, { status: r.status, headers: { ...cors, 'Content-Type': 'application/json' } });
+    try {
+      const r = await fetch(BO + url.pathname, init);
+      return new Response(r.body, { status: r.status, headers: { ...cors, 'Content-Type': 'application/json' } });
+    } catch {
+      return json({ error: 'Le site du Bulletin Officiel ne répond pas.' }, 502, cors);
+    }
   },
 };

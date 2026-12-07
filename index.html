@@ -6,6 +6,7 @@
 <title>Terrain BO</title>
 <meta name="theme-color" content="#8c1c13">
 <link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Public+Sans:wght@400;600;700&family=Noto+Naskh+Arabic:wght@400;700&display=swap">
@@ -96,6 +97,35 @@ td,th{border-bottom:1px solid var(--line);padding:6px 4px;text-align:left;vertic
 @media print{.dp+.dp{break-before:page;border:0;margin:0;padding:0}.dp h3.pb{break-before:page}.dp-t tr{break-inside:avoid}.dp-plan{grid-template-columns:1.4fr 1fr}}
 .enr{display:grid;grid-template-columns:34px minmax(0,1fr) minmax(0,1fr) 40px;gap:6px;align-items:center;margin:6px 0}.enr b{color:var(--acc2)}
 .enr.bad input{border-color:var(--bad)}.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+/* --- Aide aux débutants (guide.js) --- */
+header h1{display:flex;align-items:center;gap:8px}.logo{border-radius:7px;box-shadow:0 0 0 1.5px rgba(255,255,255,.55)}
+header .hbtn{min-width:36px;padding:0 8px;font-size:16px}
+@media(max-width:480px){header .gps{font-size:0;width:12px;height:12px;border-radius:50%;background:#fff;opacity:.5}}
+.btn.demo{border:2px solid var(--acc2);color:var(--acc2);background:var(--bg)}
+.btn.demo.pulse{animation:pulse 1.6s ease-in-out infinite}@keyframes pulse{50%{box-shadow:0 0 0 6px color-mix(in srgb,var(--acc) 25%,transparent)}}
+@media(prefers-reduced-motion:reduce){.btn.demo.pulse{animation:none}}
+.steps{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px;margin:6px 0 4px}
+.st{display:flex;flex-direction:column;align-items:center;gap:3px;background:none;border:0;color:var(--mut);font:600 12.5px "Public Sans",sans-serif;cursor:pointer;padding:4px 2px;text-align:center}
+.st span{display:grid;place-items:center;width:28px;height:28px;border-radius:50%;border:2px solid var(--line);font-size:13px;background:var(--bg)}
+.st.done{color:var(--ok)}.st.done span{background:var(--ok);border-color:var(--ok);color:#fff}
+.st.cur{color:var(--acc2)}.st.cur span{border-color:var(--acc2);color:var(--acc2)}
+.pbar{height:6px;border-radius:3px;background:var(--line);overflow:hidden;margin:2px 0 8px}.pbar i{display:block;height:100%;background:var(--ok);transition:width .3s}
+.next{background:light-dark(#fdf6e9,#2c2516);border-inline-start:4px solid var(--warn);padding:8px 10px;border-radius:8px;font-size:14px;line-height:1.5}.next .btn{margin-top:6px;display:block}
+.gl{display:inline-grid;place-items:center;width:20px;height:20px;margin-inline-start:6px;border-radius:50%;border:1.5px solid var(--acc2);background:var(--bg);color:var(--acc2);font:700 12px "Public Sans",sans-serif;cursor:pointer;vertical-align:middle;padding:0}
+.glpop{position:fixed;left:50%;bottom:16px;transform:translateX(-50%);width:min(420px,94vw);background:var(--bg);color:var(--ink);border:1px solid var(--line);border-radius:12px;padding:12px 14px;box-shadow:0 8px 30px rgba(0,0,0,.3);z-index:1600}
+.glpop p{margin:6px 0 10px;font-size:14.5px;line-height:1.45}
+.tuto{position:fixed;inset:0;background:rgba(0,0,0,.55);z-index:1500;display:grid;place-items:center;padding:16px}.tuto[hidden]{display:none}
+.tuto-c{background:var(--bg);color:var(--ink);border-radius:16px;padding:22px 20px;width:min(420px,100%);text-align:center}
+.tuto-i{color:var(--acc2);display:grid;place-items:center;margin-bottom:6px}.tuto-c h2{margin:4px 0}.tuto-c p{font-size:15.5px;line-height:1.5;margin:8px 0 12px}
+.dots{display:flex;gap:6px;justify-content:center;margin:0 0 14px}.dots i{width:8px;height:8px;border-radius:50%;background:var(--line)}.dots i.on{background:var(--acc2);width:22px;border-radius:4px}
+.net{position:fixed;top:52px;left:0;right:0;z-index:1100;background:var(--warn);color:#fff;font-size:14px;padding:6px 12px;text-align:center}.net.ok{background:var(--ok)}.net[hidden]{display:none}
+.err{border-inline-start:4px solid var(--bad);background:light-dark(#fcecec,#2e1a1b);padding:8px 10px;border-radius:8px;font-size:14px}
+.chk{display:flex;gap:8px;align-items:flex-start;font-weight:400;margin:8px 0}.chk input{width:auto;min-height:0;margin-top:3px}
+.gloss dt{font-weight:700;margin-top:8px}.gloss dd{margin:2px 0 0;color:var(--mut);font-size:14px}
+.about-h{display:flex;gap:12px;align-items:center;margin-bottom:8px}.about-h img{border-radius:14px}
+mark{background:#ffe58a;color:#111}
+body.simple .bar [data-mode=Point],body.simple .bar [data-mode=LineString],body.simple [data-tab=zonage],body.simple [data-tab=regles]{display:none}
+body.ar,body.ar .btn,body.ar button,body.ar input,body.ar select{font-family:"Noto Naskh Arabic","Public Sans",sans-serif}
 .leaflet-container{font:14px "Public Sans",sans-serif}
 @media print{body{overflow:visible}header,.bar,#map,aside,.hint,.qbox,.qres,.modal:not(#noteModal){display:none!important}#noteModal{position:static;display:block;background:none}#noteModal .sheet{max-height:none;width:auto;padding:0}.noprint{display:none!important}}
 </style>
@@ -146,8 +176,10 @@ td,th{border-bottom:1px solid var(--line);padding:6px 4px;text-align:left;vertic
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/proj4js/2.9.0/proj4.js"></script>
 <script src="lib/sql-wasm.js"></script>
-<script src="app.js?v=8"></script>
-<script src="dossier.js?v=8"></script>
-<script src="ai.js?v=8"></script>
+<script src="app.js?v=9"></script>
+<script src="dossier.js?v=9"></script>
+<script src="ai.js?v=9"></script>
+<script src="i18n-ar.js?v=9"></script>
+<script src="guide.js?v=9"></script>
 </body>
 </html>
