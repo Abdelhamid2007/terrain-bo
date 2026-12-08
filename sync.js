@@ -13,7 +13,8 @@ const hex=b=>[...new Uint8Array(b)].map(x=>x.toString(16).padStart(2,'0')).join(
 const b64=u=>{let s='';const a=new Uint8Array(u);for(let i=0;i<a.length;i+=0x8000)s+=String.fromCharCode.apply(null,a.subarray(i,i+0x8000));return btoa(s)};
 const unb64=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0));
 const ABC='ABCDEFGHJKMNPQRSTUVWXYZ23456789';
-const nouveauCode=()=>{const r=crypto.getRandomValues(new Uint8Array(20));return [...r].map(x=>ABC[x%ABC.length]).join('').match(/.{5}/g).join('-')};
+/* Tirage sans biais (rejet des octets ≥ 248 = 8×31) : 20 caractères parmi 31, soit environ 99 bits */
+const nouveauCode=()=>{let o='';while(o.length<20){for(const x of crypto.getRandomValues(new Uint8Array(32)))if(x<248&&o.length<20)o+=ABC[x%31]}return o.match(/.{5}/g).join('-')};
 const propre=c=>String(c||'').toUpperCase().replace(/[^A-Z0-9]/g,'').match(/.{1,5}/g)?.join('-')||'';
 let CLE=null,CLEDE='';
 async function cle(code){if(CLE&&CLEDE===code)return CLE;const k=await crypto.subtle.importKey('raw',enc.encode(code),'PBKDF2',false,['deriveKey']);

@@ -3,7 +3,6 @@
 {
 const T=window.TBO,$=s=>document.querySelector(s),esc=T.esc;
 const KEY_STORE='terrain-bo:claude-key';
-const SDK_URL='https://cdn.jsdelivr.net/npm/@anthropic-ai/sdk@1.12.0/+esm';
 const getKey=()=>{try{return localStorage.getItem(KEY_STORE)||''}catch(e){return ''}};
 const setKey=k=>{try{k?localStorage.setItem(KEY_STORE,k):localStorage.removeItem(KEY_STORE)}catch(e){}};
 
@@ -25,12 +24,13 @@ async function callClaude(task,content,image){
     if(!r.ok){T.track&&T.track('erreur_ia');throw new Error(j.error||('Erreur du relais '+r.status))}
     if(typeof j.restant==='number')T.toast(T.tr('Demandes à l’agent intelligent restantes aujourd\'hui : ')+j.restant);
     return {data:j.data,model:j.model}}
-  const P=await prompts(),t=P[task];
-  let Anthropic;try{({default:Anthropic}=await import(SDK_URL))}catch(e){throw new Error(T.tr('Impossible de charger le module Claude : vérifiez Internet.'))}
-  const client=new Anthropic({apiKey:key,dangerouslyAllowBrowser:true});let r;
-  try{r=await client.beta.messages.create({model:P.model,max_tokens:t.max_tokens,betas:['server-side-fallback-2026-07-01'],fallbacks:'default',
-    output_config:{effort:t.effort,format:{type:'json_schema',schema:t.schema}},system:t.system,messages:[{role:'user',content:image?[{type:'image',source:{type:'base64',media_type:image.media_type,data:image.data}},{type:'text',text:content}]:content}]})}
-  catch(e){const st=e?.status;T.track&&T.track('erreur_ia');throw new Error(st===401?T.tr('Clé API refusée : vérifiez-la.'):st===429?T.tr('Trop de demandes : réessayez dans une minute.'):st===529||st>=500?T.tr('L’agent intelligent est très sollicité : réessayez dans une minute.'):!st?T.tr('L’agent intelligent ne répond pas : vérifiez Internet.'):'Erreur de l’agent intelligent '+st)}
+  /* Clé personnelle : appel direct à l'API d'Anthropic, sans module chargé d'un CDN (aucun code tiers ne voit la clé) */
+  const P=await prompts(),t=P[task];let r,st=0;
+  try{const h=await fetch('https://api.anthropic.com/v1/messages',{method:'POST',headers:{'content-type':'application/json','x-api-key':key,'anthropic-version':'2026-10-21','anthropic-beta':'server-side-fallback-2026-07-01','anthropic-dangerous-direct-browser-access':'true'},
+      body:JSON.stringify({model:P.model,max_tokens:t.max_tokens,fallbacks:'default',output_config:{effort:t.effort,format:{type:'json_schema',schema:t.schema}},system:t.system,
+        messages:[{role:'user',content:image?[{type:'image',source:{type:'base64',media_type:image.media_type,data:image.data}},{type:'text',text:content}]:content}]})});
+    st=h.status;if(!h.ok)throw Object.assign(new Error('api'),{status:st});r=await h.json()}
+  catch(e){st=e?.status||0;T.track&&T.track('erreur_ia');throw new Error(st===401?T.tr('Clé API refusée : vérifiez-la.'):st===429?T.tr('Trop de demandes : réessayez dans une minute.'):st===529||st>=500?T.tr('L’agent intelligent est très sollicité : réessayez dans une minute.'):!st?T.tr('L’agent intelligent ne répond pas : vérifiez Internet.'):'Erreur de l’agent intelligent '+st)}
   if(r.stop_reason==='refusal')throw new Error(T.tr('L’agent intelligent a refusé de traiter ce dossier.'));
   if(r.stop_reason==='max_tokens')throw new Error(T.tr('Réponse trop longue, réessayez.'));
   return {data:JSON.parse(r.content.filter(b=>b.type==='text').map(b=>b.text).join('')),model:r.model}}

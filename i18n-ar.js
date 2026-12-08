@@ -478,9 +478,32 @@ window.TBO_AR={
 "Code incomplet : il compte 20 lettres et chiffres.": "الرمز ناقص: يتكون من 20 حرفا ورقما.",
 "Espace quitté. Vos dossiers restent sur ce téléphone.": "تمت مغادرة الفضاء. ملفاتك تبقى على هذا الهاتف.",
 "Pas de réseau : la synchronisation se fera au retour de la connexion.": "لا توجد شبكة: ستتم المزامنة عند عودة الاتصال.",
-"Certificat lu. Vérifiez chaque information.": "تمت قراءة الشهادة. تحقق من كل معلومة."
+"Certificat lu. Vérifiez chaque information.": "تمت قراءة الشهادة. تحقق من كل معلومة.",
+"Mes dossiers": "ملفاتي",
+"Tous": "الكل",
+"Aucun dossier ne correspond à cette recherche.": "لا يوجد ملف يطابق هذا البحث.",
+"Aucun dossier pour l’instant.": "لا توجد ملفات بعد.",
+"Cherchez un numéro de titre ou de réquisition en haut de la carte : le dossier est créé automatiquement. Pour découvrir l’application, essayez un vrai exemple.": "ابحث عن رقم رسم أو مطلب أعلى الخريطة: يُنشأ الملف تلقائيا. لاكتشاف التطبيق، جرّب مثالا حقيقيا.",
+"+ Nouveau dossier": "+ ملف جديد",
+"Sauvegarder maintenant": "احفظ الآن",
+"Dernière sauvegarde il y a plus de 14 jours.": "آخر نسخة احتياطية منذ أكثر من 14 يوما.",
+"Ces dossiers ne sont sauvegardés nulle part.": "هذه الملفات غير محفوظة في أي مكان.",
+"Numéro, propriété, requérant, commune…": "الرقم، الملك، طالب التحفيظ، الجماعة…",
+"Chercher dans mes dossiers": "البحث في ملفاتي",
+"Filtrer par statut": "التصفية حسب الحالة",
+"Modifié aujourd’hui": "عُدّل اليوم",
+"Modifié hier": "عُدّل أمس",
+"· Bornes": "· الأنصاب",
+"· Fiche": "· البطاقة",
+"· Photos": "· الصور",
+"Tapez le numéro du titre ou de la réquisition, puis « Chercher ».": "اكتب رقم الرسم أو المطلب، ثم «بحث».",
+"N° de titre, réquisition ou nom": "رقم الرسم أو المطلب أو الاسم",
+"Aucun terrain dessiné. Cherchez un numéro en haut de la carte, ou touchez « Polygone » (ou « Bornes E/N ») en bas de l'écran pour tracer la parcelle.": "لا يوجد عقار مرسوم. ابحث عن رقم أعلى الخريطة، أو اضغط «مضلع» (أو «الأنصاب E/N») أسفل الشاشة لرسم القطعة."
 },
 "patterns": [
+["Modifié le (.+)", "عُدّل في $1"],
+["Mes dossiers \\((\\d+)\\)", "ملفاتي ($1)"],
+["Mes dossiers \\((\\d+)\\), (\\d+) rappel\\(s\\) à traiter", "ملفاتي ($1)، $2 تذكير(ات) للمعالجة"],
 [
 "Dossier TF (.+)",
 "ملف الرسم العقاري $1"

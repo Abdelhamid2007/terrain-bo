@@ -1,8 +1,9 @@
 <!DOCTYPE html>
 <html lang="fr">
 <head>
-<script>try{if(localStorage.getItem('terrain-bo:verrou'))document.documentElement.classList.add('locked')}catch(e){}setTimeout(function(){if(!window.TBO_verrou)document.documentElement.classList.remove('locked')},8000)</script>
 <meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-aeJfBOgPmFEP+/5hOMsrx8zwdEdjZjyyzxpeXJ2ZTxU=' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' data: https://fonts.gstatic.com; img-src 'self' data: blob: https:; media-src 'self' blob: data:; connect-src 'self' https: data: blob:; worker-src 'self' blob:; frame-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'self'">
+<script>try{if(localStorage.getItem('terrain-bo:verrou'))document.documentElement.classList.add('locked')}catch(e){}setTimeout(function(){if(!window.TBO_verrou)document.documentElement.classList.remove('locked')},8000)</script>
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Terrain BO</title>
 <meta name="theme-color" content="#8c1c13">
@@ -158,6 +159,17 @@ table.mini{width:100%;border-collapse:collapse;margin:6px 0;font-size:14px}table
 .lnk.lieu{display:block;margin:6px 0}
 .wbbox{position:fixed;bottom:84px;inset-inline:10px;max-width:420px;margin:0 auto;z-index:1100;background:var(--bg);color:var(--ink);border:1px solid var(--line);border-radius:10px;padding:10px 12px;box-shadow:0 6px 20px #0004;display:grid;gap:6px}.wbbox input{width:100%}
 .dp-qr{display:grid;justify-items:center;gap:2px;font-size:9px;color:#444}.dp-qr svg{width:84px;height:84px}
+.dosbtn{display:inline-flex;align-items:center;gap:4px}.dosbtn .n:empty{display:none}.dosbtn .n{font-size:13px;font-weight:700}.dosbtn.due{box-shadow:0 0 0 3px var(--warn)}
+.dos-h{display:flex;align-items:center;gap:8px;margin-bottom:10px}
+#dosQ{width:100%;margin-bottom:8px}
+.chips{display:flex;gap:6px;overflow-x:auto;padding-bottom:6px;margin-bottom:4px}.chip{flex:none;min-height:36px;padding:0 12px;border-radius:18px;border:1px solid var(--line);background:var(--panel);color:var(--ink);font:600 14px "Public Sans",sans-serif;cursor:pointer}.chip.on{background:var(--acc);border-color:var(--acc);color:#fff}
+.doslist2{list-style:none;padding:0;margin:4px 0}.doslist2 li{border-bottom:1px solid var(--line)}
+.dosrow{display:grid;gap:2px;width:100%;text-align:start;background:none;border:0;color:var(--ink);padding:10px 4px;cursor:pointer;font:inherit;min-height:56px}.dosrow:hover{background:var(--panel)}
+.dr1{display:flex;align-items:center;gap:8px;flex-wrap:wrap}.dr2{font-size:14px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.dr3{font-size:13px;display:flex;gap:6px;flex-wrap:wrap}
+.badge.st{background:var(--panel);color:var(--ink);border-color:var(--line)}
+.vide{padding:8px 0}
+.bar.more{-webkit-mask-image:linear-gradient(to right,#000 85%,transparent);mask-image:linear-gradient(to right,#000 85%,transparent)}
+body.ar .bar.more{-webkit-mask-image:linear-gradient(to left,#000 85%,transparent);mask-image:linear-gradient(to left,#000 85%,transparent)}
 </style>
 </head>
 <body>
@@ -167,7 +179,7 @@ table.mini{width:100%;border-collapse:collapse;margin:6px 0;font-size:14px}table
   <button id="menuBtn" aria-controls="side">Menu</button>
 </header>
 <div id="map" role="application" aria-label="Carte"></div>
-<form class="qbox" id="qForm" role="search"><input id="qId" placeholder="N° de titre / réquisition, ou nom (ex. احمد)" inputmode="search" aria-label="Numéro ou nom à chercher"><select id="qReg" aria-label="Région"></select><button class="btn pri">Chercher</button><button type="button" class="btn" id="demoBtn" title="Charger un vrai avis du BO (réquisition 16360)">Essai réel</button></form>
+<form class="qbox" id="qForm" role="search"><input id="qId" placeholder="N° de titre, réquisition ou nom" inputmode="search" aria-label="Numéro ou nom à chercher"><select id="qReg" aria-label="Région"></select><button class="btn pri">Chercher</button><button type="button" class="btn" id="demoBtn" title="Charger un vrai avis du BO (réquisition 16360)">Essai réel</button></form>
 <div class="qres" id="qRes"></div>
 <div class="hint" id="hint"></div>
 <nav class="bar" aria-label="Outils de saisie">
@@ -206,18 +218,20 @@ table.mini{width:100%;border-collapse:collapse;margin:6px 0;font-size:14px}table
 <script src="lib/leaflet.min.js"></script>
 <script src="lib/proj4.js"></script>
 <script src="lib/sql-wasm.js"></script>
-<script src="carte.js?v=13"></script>
-<script src="app.js?v=13"></script>
-<script src="dossier.js?v=13"></script>
-<script src="ai.js?v=13"></script>
-<script src="i18n-ar.js?v=13"></script>
-<script src="esquisse.js?v=13"></script>
-<script src="guide.js?v=13"></script>
-<script src="outils.js?v=13"></script>
-<script src="mobile.js?v=13"></script>
+<script src="carte.js?v=14"></script>
+<script src="app.js?v=14"></script>
+<script src="dossier.js?v=14"></script>
+<script src="ai.js?v=14"></script>
+<script src="i18n-ar.js?v=14"></script>
+<script src="esquisse.js?v=14"></script>
+<script src="guide.js?v=14"></script>
+<script src="outils.js?v=14"></script>
+<script src="mobile.js?v=14"></script>
 <script src="lib/qrcode.js"></script>
-<script src="terrain.js?v=13"></script>
-<script src="sync.js?v=13"></script>
-<script src="planpdf.js?v=13"></script>
+<script src="terrain.js?v=14"></script>
+<script src="sync.js?v=14"></script>
+<script src="planpdf.js?v=14"></script>
+<script src="dossiers.js?v=14"></script>
+<script src="ux.js?v=14"></script>
 </body>
 </html>
