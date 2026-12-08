@@ -36,6 +36,16 @@ Workers & Pages → `terrain-bo` → **Edit code** → remplacer tout par le con
 
 Sans espace KV, les limites ne valent que par instance du relais : liez-le avant d'ouvrir Claude au public.
 
+## Sécurité
+
+- **Aucun secret dans le dépôt** : la clé Anthropic (`ANTHROPIC_API_KEY`), le code des statistiques (`STATS_CODE`) et la clé de signature Android (`ANDROID_KEYSTORE_B64`, `ANDROID_KEYSTORE_PASS`) vivent seulement dans Cloudflare et dans les secrets GitHub. Ne jamais copier le fichier `.keystore` ni son mot de passe dans le dépôt (il est public).
+- **Politique de sécurité du contenu (CSP)** dans `index.html` : seuls les scripts de l'application s'exécutent (aucun script chargé d'un autre site). Si vous modifiez le petit script en tête de `index.html`, recalculez son empreinte `sha256-…` dans la balise CSP.
+- **Clé API personnelle** (option avancée) : appel direct à l'API d'Anthropic, sans module chargé d'un CDN.
+- **Verrou** : mot de passe dérivé par PBKDF2 (310 000 tours), essais manqués gardés même après un rechargement, attente doublée à chaque erreur.
+- **Synchronisation** : chiffrement AES-GCM sur le téléphone, code d'espace tiré sans biais (≈ 99 bits).
+- **APK** : sauvegarde Android (`allowBackup`) désactivée pour que les dossiers ne sortent pas du téléphone par adb ou le cloud.
+- **Relais** : `/stats` lit le code dans l'en-tête `X-Stats-Code` (ou `?code=`), comparé à durée constante ; le chemin du PDF du BO est contrôlé. Après chaque modification de `worker.js`, recopiez-le dans Cloudflare (**Edit code → Deploy**) : il n'est pas déployé automatiquement.
+
 ## Tests
 
 `tests/avis-reels.json` contient 22 avis réels du BO (1931-1949), et `tests/attendu.json` ce que l'application doit y lire.

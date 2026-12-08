@@ -1,5 +1,5 @@
-const V='terrain-bo-v13';
-const SHELL=['./', 'index.html', 'manifest.webmanifest', 'icon.svg', 'prompts.json', 'carte.js?v=13', 'app.js?v=13', 'dossier.js?v=13', 'ai.js?v=13', 'i18n-ar.js?v=13', 'esquisse.js?v=13', 'guide.js?v=13', 'outils.js?v=13', 'mobile.js?v=13', 'terrain.js?v=13', 'sync.js?v=13', 'planpdf.js?v=13', 'lib/qrcode.js', 'lib/sql-wasm.js', 'lib/sql-wasm.wasm', 'lib/leaflet.min.css', 'lib/leaflet.min.js', 'lib/proj4.js', 'lib/html2canvas.min.js', 'lib/jspdf.umd.min.js'];
+const V='terrain-bo-v14';
+const SHELL=['./', 'index.html', 'manifest.webmanifest', 'icon.svg', 'prompts.json', 'carte.js?v=14', 'app.js?v=14', 'dossier.js?v=14', 'ai.js?v=14', 'i18n-ar.js?v=14', 'esquisse.js?v=14', 'guide.js?v=14', 'outils.js?v=14', 'mobile.js?v=14', 'terrain.js?v=14', 'sync.js?v=14', 'planpdf.js?v=14', 'dossiers.js?v=14', 'ux.js?v=14', 'lib/qrcode.js', 'lib/sql-wasm.js', 'lib/sql-wasm.wasm', 'lib/leaflet.min.css', 'lib/leaflet.min.js', 'lib/proj4.js', 'lib/html2canvas.min.js', 'lib/jspdf.umd.min.js'];
 self.addEventListener('install',e=>{e.waitUntil(caches.open(V).then(c=>c.addAll(SHELL)).then(()=>self.skipWaiting()))});
 self.addEventListener('activate',e=>{e.waitUntil(caches.keys().then(k=>Promise.all(k.filter(x=>x!==V&&x!=='tiles').map(x=>caches.delete(x)))).then(()=>self.clients.claim()))});
 self.addEventListener('fetch',e=>{const u=e.request.url;if(e.request.method!=='GET')return;

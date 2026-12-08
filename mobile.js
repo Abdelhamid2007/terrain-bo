@@ -11,7 +11,7 @@ const b64u=b=>btoa(String.fromCharCode(...new Uint8Array(b))).replace(/\+/g,'-')
 const unb64u=s=>Uint8Array.from(atob(s.replace(/-/g,'+').replace(/_/g,'/')),c=>c.charCodeAt(0));
 async function derive(pw,salt,iter){const k=await crypto.subtle.importKey('raw',enc.encode(pw),'PBKDF2',false,['deriveBits']);
   return hex(await crypto.subtle.deriveBits({name:'PBKDF2',hash:'SHA-256',salt,iterations:iter},k,256))}
-async function definir(pw,bio){const salt=crypto.getRandomValues(new Uint8Array(16)),iter=150000,old=cfg()||{};
+async function definir(pw,bio){const salt=crypto.getRandomValues(new Uint8Array(16)),iter=310000,old=cfg()||{};
   setCfg({v:1,salt:hex(salt),iter,hash:await derive(pw,salt,iter),bio:bio??old.bio??null})}
 async function verifier(pw){const c=cfg();if(!c)return true;return (await derive(pw,unhex(c.salt),c.iter))===c.hash}
 
@@ -29,8 +29,12 @@ async function bioVerifier(){const b=(cfg()||{}).bio;if(!b)return false;
   return !!(a&&a.response&&new Uint8Array(a.response.authenticatorData)[32]&4)}
 
 /* ---------- Écran de verrouillage ---------- */
-let essais=0,bloqueJusqua=0,cache=0,ouvert=false;
-function deverrouiller(){ouvert=false;const l=$('#lock');if(l)l.remove();document.documentElement.classList.remove('locked');essais=0}
+/* Essais manqués gardés sur l'appareil : recharger la page ne remet pas le compteur à zéro. Attente doublée à chaque erreur au-delà de 5 (30 s à 32 min). */
+const EK='terrain-bo:verrou-essais';
+const essaisLire=()=>{try{return JSON.parse(localStorage.getItem(EK)||'{}')||{}}catch(e){return {}}};
+const essaisEcrire=o=>{try{o?localStorage.setItem(EK,JSON.stringify(o)):localStorage.removeItem(EK)}catch(e){}};
+let cache=0,ouvert=false;
+function deverrouiller(){ouvert=false;const l=$('#lock');if(l)l.remove();document.documentElement.classList.remove('locked');essaisEcrire(null)}
 function verrouiller(){if(!cfg()||ouvert)return;ouvert=true;document.documentElement.classList.add('locked');
   const c=cfg(),el=document.createElement('div');el.id='lock';el.setAttribute('role','dialog');el.setAttribute('aria-modal','true');
   el.innerHTML=`<div class="lockbox"><img src="icon.svg" alt="" width="72" height="72"><h2>Terrain BO</h2><p class="mut">Application verrouillée</p>
@@ -40,9 +44,9 @@ function verrouiller(){if(!cfg()||ouvert)return;ouvert=true;document.documentEle
    <p class="lkmsg" id="lkM" role="alert"></p><button class="lnk" id="lkOubli" type="button">Mot de passe oublié ?</button></div>`;
   document.body.appendChild(el);
   const msg=t=>$('#lkM').textContent=t;
-  $('#lkF').onsubmit=async e=>{e.preventDefault();if(Date.now()<bloqueJusqua){msg('Trop d’essais. Patientez '+Math.ceil((bloqueJusqua-Date.now())/1000)+' s.');return}
+  $('#lkF').onsubmit=async e=>{e.preventDefault();const E=essaisLire();if(Date.now()<(E.jusqua||0)){msg('Trop d’essais. Patientez '+Math.ceil((E.jusqua-Date.now())/1000)+' s.');return}
     const pw=$('#lkP').value;if(!pw)return;if(await verifier(pw)){deverrouiller();return}
-    essais++;$('#lkP').value='';if(essais>=5){bloqueJusqua=Date.now()+30000*(essais-4);msg('Mot de passe incorrect. Patientez '+30*(essais-4)+' s.')}else msg('Mot de passe incorrect.')};
+    E.n=(E.n||0)+1;$('#lkP').value='';if(E.n>=5){const s=30*2**Math.min(E.n-5,6);E.jusqua=Date.now()+s*1000;msg('Mot de passe incorrect. Patientez '+s+' s.')}else msg('Mot de passe incorrect.');essaisEcrire(E)};
   const bio=async()=>{try{if(await bioVerifier())deverrouiller();else msg('Empreinte non reconnue : utilisez le mot de passe.')}catch(e){msg('Empreinte annulée : utilisez le mot de passe.')}};
   if($('#lkBio')){$('#lkBio').onclick=bio;setTimeout(bio,350)}else setTimeout(()=>{const i=$('#lkP');i&&i.focus()},100);
   $('#lkOubli').onclick=()=>{el.querySelector('.lockbox').innerHTML=`<h2>Mot de passe oublié</h2>

@@ -4,7 +4,7 @@
 const T=window.TBO,$=s=>document.querySelector(s),esc=T.esc,S=()=>T.S;
 const LS=k=>{try{return localStorage.getItem('terrain-bo:'+k)}catch(e){return null}};
 const LSset=(k,v)=>{try{v===null?localStorage.removeItem('terrain-bo:'+k):localStorage.setItem('terrain-bo:'+k,v)}catch(e){}};
-const VERSION='13 (décembre 2026)';
+const VERSION='14 (décembre 2026)';
 const LANG=LS('lang')==='ar'?'ar':'fr';
 
 /* ---------- Langue (FR / AR) ---------- */
@@ -139,7 +139,7 @@ async function sauver(){const d=new Date().toISOString().slice(0,10);let photos=
 function restaurer(file){if(!file)return;const r=new FileReader();r.onload=()=>{let o;try{o=JSON.parse(r.result)}catch(e){T.toast('Ce fichier n\'est pas une sauvegarde Terrain BO.',6000);return}
   const src=o&&o.etat?o.etat:o;if(!src||!Array.isArray(src.features)){T.toast('Ce fichier n\'est pas une sauvegarde Terrain BO.',6000);return}
   const st=S();let nf=0,nd=0;const ids=new Map(st.features.map((f,i)=>[f.id,i]));
-  for(const f of src.features){if(!f||!f.id||!f.geom)continue;if(ids.has(f.id))st.features[ids.get(f.id)]=f;else st.features.push(f);nf++}
+  for(const f of src.features){if(!f||!f.id||!f.geom||!/^[\w.:-]{1,100}$/.test(String(f.id)))continue;if(ids.has(f.id))st.features[ids.get(f.id)]=f;else st.features.push(f);nf++}
   st.dossiers=st.dossiers||{};for(const [k,d] of Object.entries(src.dossiers||{})){st.dossiers[k]=d;nd++}
   if(o.photos&&window.TBO_photos)for(const [k,v] of Object.entries(o.photos))TBO_photos.put(k,v).catch(()=>{});
   T.save();T.toast(`Sauvegarde restaurée : ${nd} dossier(s) et ${nf} terrain(s).`,5000);setTimeout(()=>location.reload(),1200)};r.readAsText(file)}

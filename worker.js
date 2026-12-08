@@ -11,7 +11,7 @@
 //   Secret   ANTHROPIC_API_KEY  = votre clé sk-ant-…
 //   Variable LIMITE_IP          = 15   (demandes à l’agent par adresse et par jour)
 //   Variable LIMITE_JOUR        = 200  (demandes à l’agent par jour pour tous)
-//   Variable STATS_CODE         = un mot de passe pour lire /stats
+//   Secret   STATS_CODE         = un mot de passe pour lire /stats (en-tête X-Stats-Code, ou ?code=)
 //   Liaison KV  TBO             = un espace KV (compteurs et limites)
 
 const BO = 'https://bo.ai.mmsp.gov.ma';
@@ -21,7 +21,8 @@ const ALLOWED_ORIGINS = [SITE, 'https://localhost', 'capacitor://localhost', 'ht
 const EVENTS = ['ouverture', 'recherche_num', 'recherche_nom', 'avis_importe', 'avis_absent', 'bornes', 'pdf', 'ia_fiche', 'ia_ocr', 'ia_cert', 'osm', 'sync', 'vocal', 'qr', 'essai', 'tuto', 'export', 'erreur_bo', 'erreur_ia', 'langue_ar'];
 
 const day = () => new Date().toISOString().slice(0, 10);
-const json = (o, status, cors) => new Response(JSON.stringify(o), { status, headers: { ...cors, 'Content-Type': 'application/json; charset=utf-8' } });
+const SECU = { 'X-Content-Type-Options': 'nosniff', 'Referrer-Policy': 'no-referrer', 'Cache-Control': 'no-store' };
+const json = (o, status, cors) => new Response(JSON.stringify(o), { status, headers: { ...SECU, ...cors, 'Content-Type': 'application/json; charset=utf-8' } });
 const mem = new Map(); // secours si aucun espace KV n'est lié (compte par instance seulement)
 async function incr(env, key, ttl = 172800) {
   if (env.TBO) { const n = (parseInt(await env.TBO.get(key)) || 0) + 1; await env.TBO.put(key, String(n), { expirationTtl: ttl }); return n; }
@@ -118,8 +119,15 @@ async function sync(request, env, url, cors) {
   return json({ error: 'Méthode refusée' }, 405, cors);
 }
 
-async function stats(url, env, cors) {
-  if (!env.STATS_CODE || url.searchParams.get('code') !== env.STATS_CODE) return json({ error: 'Code requis' }, 403, cors);
+/* Comparaison à durée constante (le temps de réponse ne révèle pas le code) */
+async function egal(a, b) {
+  const h = async s => new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(String(s))));
+  const [x, y] = await Promise.all([h(a), h(b)]); let d = 0; for (let i = 0; i < x.length; i++) d |= x[i] ^ y[i]; return d === 0;
+}
+
+async function stats(request, url, env, cors) {
+  const code = request.headers.get('X-Stats-Code') || url.searchParams.get('code') || '';
+  if (!env.STATS_CODE || !(await egal(code, env.STATS_CODE))) return json({ error: 'Code requis' }, 403, cors);
   if (!env.TBO) return json({ error: 'Aucun espace KV lié (TBO)' }, 503, cors);
   const out = {}; let cursor;
   do {
@@ -138,6 +146,7 @@ export default {
       'Access-Control-Allow-Methods': 'GET, POST, PUT, OPTIONS',
       'Access-Control-Allow-Headers': 'Content-Type',
       'Access-Control-Max-Age': '86400',
+      'Vary': 'Origin',
     };
     if (request.method === 'OPTIONS') return new Response(null, { headers: cors });
     const url = new URL(request.url);
@@ -153,14 +162,16 @@ export default {
       if (fromSite && EVENTS.includes(e)) await incr(env, 'stat:' + day() + ':' + e, 90 * 86400);
       return new Response(null, { status: 204, headers: cors });
     }
-    if (url.pathname === '/stats') return stats(url, env, cors);
+    if (url.pathname === '/stats') return stats(request, url, env, cors);
     if (url.pathname.startsWith('/api/sync/')) {
       if (!fromSite) return json({ error: 'Origine refusée' }, 403, cors);
       return sync(request, env, url, cors);
     }
 
     const okSearch = request.method === 'POST' && url.pathname === '/api/search';
-    const okPdf = request.method === 'GET' && /^\/api\/usecases\/bulletinOfficiel\/documents\/[^/]+\/pdf$/.test(url.pathname);
+    const mPdf = request.method === 'GET' && url.pathname.match(/^\/api\/usecases\/bulletinOfficiel\/documents\/([^/]{1,200})\/pdf$/);
+    let idPdf = ''; try { idPdf = mPdf ? decodeURIComponent(mPdf[1]) : ''; } catch {}
+    const okPdf = !!idPdf && !/[\/\\]|\.\./.test(idPdf); // pas de remontée de dossier vers d'autres adresses du BO
     if (!okSearch && !okPdf) return new Response('Not found', { status: 404, headers: cors });
 
     const init = { method: request.method, headers: { 'Content-Type': 'application/json' } };
@@ -171,7 +182,8 @@ export default {
     }
     try {
       const r = await fetch(BO + url.pathname, init);
-      return new Response(r.body, { status: r.status, headers: { ...cors, 'Content-Type': 'application/json' } });
+      const type = okPdf && /pdf/i.test(r.headers.get('Content-Type') || '') ? 'application/pdf' : 'application/json';
+      return new Response(r.body, { status: r.status, headers: { ...SECU, ...cors, 'Content-Type': type } });
     } catch {
       return json({ error: 'Le site du Bulletin Officiel ne répond pas.' }, 502, cors);
     }

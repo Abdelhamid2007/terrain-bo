@@ -46,6 +46,9 @@ jobs:
           for P in ACCESS_FINE_LOCATION ACCESS_COARSE_LOCATION CAMERA USE_BIOMETRIC RECORD_AUDIO; do
             grep -q "android.permission.$P\"" "$M" || sed -i "s#</manifest>#    <uses-permission android:name=\"android.permission.$P\" />\n</manifest>#" "$M"
           done
+          # Sécurité : pas de copie des dossiers par la sauvegarde Android / adb (données des clients)
+          sed -i 's/android:allowBackup="true"/android:allowBackup="false" android:fullBackupContent="false"/' "$M"
+          grep -q 'android:allowBackup="false"' "$M" || sed -i 's#<application #<application android:allowBackup="false" android:fullBackupContent="false" #' "$M"
           grep -q 'android.hardware.camera"' "$M" || sed -i 's#</manifest>#    <uses-feature android:name="android.hardware.camera" android:required="false" />\n    <uses-feature android:name="android.hardware.location.gps" android:required="false" />\n</manifest>#' "$M"
           cat "$M"
 
@@ -69,7 +72,7 @@ jobs:
       - name: Version
         run: |
           N=${{ github.run_number }}
-          sed -i "s/versionCode [0-9]*/versionCode $((1300 + N))/; s/versionName \"[^\"]*\"/versionName \"13.$N\"/" android/app/build.gradle
+          sed -i "s/versionCode [0-9]*/versionCode $((1400 + N))/; s/versionName \"[^\"]*\"/versionName \"14.$N\"/" android/app/build.gradle
           grep -E 'versionCode|versionName' android/app/build.gradle
 
       - name: Synchronisation Capacitor
@@ -96,6 +99,7 @@ jobs:
             $BT/apksigner sign --ks /tmp/test.keystore --ks-key-alias test --ks-pass pass:testtest --out Terrain-BO.apk /tmp/aligned.apk
             echo "SIGNATURE=test" >> $GITHUB_ENV
           fi
+          rm -f /tmp/tbo.keystore /tmp/test.keystore
           $BT/apksigner verify Terrain-BO.apk && ls -la Terrain-BO.apk
 
       - uses: actions/upload-artifact@v4
@@ -107,7 +111,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          NOTE="Terrain BO pour Android, version 13.${{ github.run_number }} (signature : $SIGNATURE). Téléchargez Terrain-BO.apk, ouvrez-le sur le téléphone et autorisez l'installation depuis cette source. Document et outil indicatifs."
+          NOTE="Terrain BO pour Android, version 14.${{ github.run_number }} (signature : $SIGNATURE). Téléchargez Terrain-BO.apk, ouvrez-le sur le téléphone et autorisez l'installation depuis cette source. Document et outil indicatifs."
           gh release view apk-latest >/dev/null 2>&1 || gh release create apk-latest --title "Terrain BO – application Android" --notes "$NOTE" --latest
           gh release edit apk-latest --notes "$NOTE"
           gh release upload apk-latest Terrain-BO.apk --clobber

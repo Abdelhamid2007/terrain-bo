@@ -432,7 +432,7 @@ function findParcel(q){q=q.trim().toLowerCase().replace(/\s+/g,'');if(!q)return 
 function runSearch(){const q=$('#qId').value,res=findParcel(q),out=$('#qRes');
   if(!q.trim()){out.style.display='none';return}
   out.innerHTML=(res.length?res.map(f=>`<div class="qr"><div><b>${esc(f.props.num_tf?'TF '+f.props.num_tf:'Réq. '+(f.props.num_requisition||'—'))}</b> ${esc(f.props.propriete_dite||'')}<div class="mut">${esc([f.props.lieu_dit,f.props.commune].filter(Boolean).join(', '))} · ${haACa(areaM2(f.geom))}</div></div>
-     <div class="row"><button class="btn sm" data-qgo="${f.id}">Localiser</button><button class="btn sm pri" data-qplan="${f.id}">Plan cadastral</button></div></div>`).join(''):`<div class="qr"><div>Aucun terrain « ${esc(q)} » dans l'app.</div></div>`)
+     <div class="row"><button class="btn sm" data-qgo="${esc(f.id)}">Localiser</button><button class="btn sm pri" data-qplan="${esc(f.id)}">Plan cadastral</button></div></div>`).join(''):`<div class="qr"><div>Aucun terrain « ${esc(q)} » dans l'app.</div></div>`)
    +`<div class="qr"><div class="mut">Chercher l'avis dans le Bulletin Officiel</div><button class="btn sm" id="qBo">Ouvrir bo.ai.mmsp.gov.ma</button></div>`;
   out.style.display='block';out.style.top=($('#qForm').getBoundingClientRect().bottom+6)+'px';
   out.querySelectorAll('[data-qgo]').forEach(b=>b.onclick=()=>{const f=S.features.find(x=>x.id===b.dataset.qgo);map.fitBounds(L.geoJSON(f.geom).getBounds(),{maxZoom:19});out.style.display='none'});
@@ -446,11 +446,11 @@ document.querySelectorAll('[data-tab]').forEach(b=>b.onclick=()=>{S.tab=b.datase
 function renderPane(){document.querySelectorAll('[data-tab]').forEach(b=>b.classList.toggle('on',b.dataset.tab===S.tab));const P=$('#pane');
   if(S.tab==='saisies'){S.features.forEach(evaluate);const n={ok:0,warn:0,bad:0};S.features.forEach(f=>n[f.etat]++);
     P.innerHTML=`<h2>Saisies (${S.features.length})</h2><div class="row">${etatTag('ok')} ${n.ok} ${etatTag('warn')} ${n.warn} ${etatTag('bad')} ${n.bad}</div>
-    ${S.features.length?'':'<p class="mut">Aucune saisie. Choisissez Point, Ligne ou Polygone en bas de l\'écran. Pour une note de terrain, dessinez la parcelle en polygone.</p>'}
+    ${S.features.length?'':'<p class="mut">Aucun terrain dessiné. Cherchez un numéro en haut de la carte, ou touchez « Polygone » (ou « Bornes E/N ») en bas de l\'écran pour tracer la parcelle.</p>'}
     ${S.features.slice().reverse().map(f=>`<div class="card"><div class="row"><span class="t">${esc(MODELS[f.model]?.nom||f.model)}</span>${etatTag(f.etat)}<span class="mut">${f.zone?'Zone '+esc(f.zone):''}</span></div>
      <div class="mut">${esc(f.props.num_tf||f.props.num_borne||f.props.nature||f.props.type||'')} · ${new Date(f.date).toLocaleString('fr-FR')}</div>
      ${f.issues.map(i=>`<div class="mut">• ${esc(i.msg)}</div>`).join('')}
-     <div class="row" style="margin-top:6px"><button class="btn sm" data-go="${f.id}">Voir</button><button class="btn sm" data-ed="${f.id}">Modifier</button>${f.model==='parcelle'?`<button class="btn sm pri" data-plan="${f.id}">Plan cadastral</button><button class="btn sm" data-note="${f.id}">Note du terrain</button>`:''}</div></div>`).join('')}`;
+     <div class="row" style="margin-top:6px"><button class="btn sm" data-go="${esc(f.id)}">Voir</button><button class="btn sm" data-ed="${esc(f.id)}">Modifier</button>${f.model==='parcelle'?`<button class="btn sm pri" data-plan="${esc(f.id)}">Plan cadastral</button><button class="btn sm" data-note="${esc(f.id)}">Note du terrain</button>`:''}</div></div>`).join('')}`;
     P.querySelectorAll('[data-go]').forEach(b=>b.onclick=()=>{const f=S.features.find(x=>x.id===b.dataset.go);const g=L.geoJSON(f.geom);map.fitBounds(g.getBounds(),{maxZoom:19});if(innerWidth<1000)setSide(false)});
     P.querySelectorAll('[data-ed]').forEach(b=>b.onclick=()=>openForm(S.features.find(x=>x.id===b.dataset.ed)));
     P.querySelectorAll('[data-note]').forEach(b=>b.onclick=()=>showNote(b.dataset.note));
